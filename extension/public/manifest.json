@@ -1,21 +1,21 @@
 {
   "manifest_version": 3,
-  "name": "ZenMark Vault",
-  "version": "1.1",
-  "description": "Sovereign & Encrypted Bookmark Manager. Access your ZenMark vault from any browser.",
+  "name": "ZenMark",
+  "version": "2.0.0",
+  "description": "Your bookmarks, end-to-end encrypted, on every browser and phone.",
   "minimum_chrome_version": "102",
-
   "permissions": [
     "storage",
     "bookmarks",
     "alarms",
     "activeTab"
   ],
-
+  "host_permissions": [
+    "https://zenmark.one/*"
+  ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'"
   },
-
   "action": {
     "default_popup": "popup/index.html",
     "default_icon": {

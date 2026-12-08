@@ -27,5 +27,12 @@
     },
     "allowImportingTsExtensions": true,
     "noEmit": true
-  }
+  },
+  "exclude": [
+    "node_modules",
+    "dist",
+    "extension/dist",
+    "worker",
+    "worker-configuration.d.ts"
+  ]
 }

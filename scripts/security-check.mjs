@@ -19,7 +19,12 @@ try {
   const entry = path.join(dir, 'entry.ts');
   const bundle = path.join(dir, 'security.mjs');
 
-  await writeFile(entry, `export * from ${JSON.stringify(path.resolve('lib/security.ts'))};\n`);
+  await writeFile(
+    entry,
+    ['lib/security.ts', 'lib/vault-sync.ts']
+      .map(file => `export * from ${JSON.stringify(path.resolve(file))};\n`)
+      .join('')
+  );
   await build({
     entryPoints: [entry],
     bundle: true,

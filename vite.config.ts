@@ -1,9 +1,8 @@
 import path from 'path';
-import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { buildCsp } from './shared/security-headers';
-import { DEFAULT_SUPABASE_URL } from './shared/app-config';
 
 /**
  * Stamps the production CSP into index.html as a <meta> tag.
@@ -16,12 +15,12 @@ import { DEFAULT_SUPABASE_URL } from './shared/app-config';
  * `frame-ancestors` is intentionally dropped here: it is ignored in <meta> and
  * is covered by the Worker's header plus X-Frame-Options.
  */
-function cspMetaTag(supabaseUrl: string): Plugin {
+function cspMetaTag(): Plugin {
   return {
     name: 'zenmark-csp-meta',
     apply: 'build',
     transformIndexHtml(html) {
-      const csp = buildCsp({ supabaseUrl })
+      const csp = buildCsp()
         .split('; ')
         .filter(directive => !directive.startsWith('frame-ancestors'))
         .join('; ');
@@ -40,20 +39,15 @@ function cspMetaTag(supabaseUrl: string): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, '.', 'VITE_');
-
-  // Falls back to the shared default so the bundle builds anywhere without
-  // configuration. The CSP below is derived from the same value, so the
-  // allowlist can never drift from the endpoint the client actually calls.
-  const supabaseUrl = env.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL;
-
+export default defineConfig(() => {
   return {
     server: {
       port: 3000,
-      host: '0.0.0.0'
+      host: '0.0.0.0',
+      // The API lives in the Worker: run `npm run cf:dev` alongside for /api.
+      proxy: { '/api': 'http://127.0.0.1:8787' }
     },
-    plugins: [react(), tailwindcss(), cspMetaTag(supabaseUrl)],
+    plugins: [react(), tailwindcss(), cspMetaTag()],
     build: {
       outDir: 'dist',
       sourcemap: false

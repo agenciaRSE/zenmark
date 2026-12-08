@@ -1,59 +1,32 @@
 /**
- * Regression tests for lib/security.ts.
+ * Regression tests for lib/security.ts and lib/vault-sync.ts.
  *
- * Everything here relies only on WebCrypto and base64, both of which Node
- * provides. parseNetscapeHTML needs a DOM and is not covered.
- *
- * The first case is the one that matters most: vaults written by the previous
- * release used 100k PBKDF2 iterations with the account email as the salt, and
- * must keep decrypting now that new writes use 600k iterations and a random
- * salt. If that ever breaks, every existing user is locked out of their data.
+ * Everything here relies only on WebCrypto, CompressionStream and base64, all
+ * of which Node provides. parseNetscapeHTML needs a DOM and is not covered.
  */
 
 const {
-  encryptData,
-  decryptData,
+  createVaultKeys,
+  unlockWithPassphrase,
+  unlockWithRecoveryKey,
+  changePassphrase,
+  encryptVault,
+  decryptVault,
+  formatRecoveryKey,
+  parseRecoveryKey,
   DecryptionError,
-  isLegacyPayload,
   generateNetscapeHTML,
   sanitizeUrl,
-  escapeHtml
+  escapeHtml,
+  mergeVaults,
+  mergeImport
 } = await import(process.env.ZENMARK_SECURITY_BUNDLE);
 
-const EMAIL = 'User@Example.COM';
 const PW = 'correct horse battery staple';
 const DATA = {
-  bookmarks: [{ id: '1', title: 'a', url: 'https://a.test/' }],
+  bookmarks: [{ id: '1', title: 'a', url: 'https://a.test/', folderId: 'root', createdAt: 1 }],
   folders: []
 };
-
-const encoder = new TextEncoder();
-const b64 = bytes => Buffer.from(bytes).toString('base64');
-
-/** Reproduces exactly what the pre-upgrade code wrote, to test compatibility. */
-async function buildLegacyPayload() {
-  const key = await crypto.subtle.deriveKey(
-    {
-      name: 'PBKDF2',
-      salt: encoder.encode(EMAIL.toLowerCase().trim()),
-      iterations: 100000,
-      hash: 'SHA-256'
-    },
-    await crypto.subtle.importKey('raw', encoder.encode(PW), 'PBKDF2', false, ['deriveKey']),
-    { name: 'AES-GCM', length: 256 },
-    false,
-    ['encrypt', 'decrypt']
-  );
-
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ciphertext = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv },
-    key,
-    encoder.encode(JSON.stringify(DATA))
-  );
-
-  return JSON.stringify({ iv: b64(iv), data: b64(new Uint8Array(ciphertext)), v: 1 });
-}
 
 /** Returns the error thrown by `fn`, or null if it resolved. */
 async function caught(fn) {
@@ -64,6 +37,9 @@ async function caught(fn) {
     return error;
   }
 }
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const bm = (id, url, folderId = 'root', title = id) => ({ id, title, url, folderId, createdAt: 1 });
 
 export async function run() {
   let passed = 0;
@@ -79,62 +55,75 @@ export async function run() {
     }
   };
 
-  // --- Backwards compatibility ---------------------------------------------
-  const legacy = await buildLegacyPayload();
+  // --- Key model --------------------------------------------------------------
+  const { keys, vaultKey, recoveryKey } = await createVaultKeys(PW);
+  check('keys are v3 at 600k iterations', keys.v === 3 && keys.it === 600000);
+  check('stored keys hold no raw vault key', !JSON.stringify(keys).includes(Buffer.from(vaultKey).toString('base64')));
+  check('recovery key is 8 groups of 4', /^([A-Z2-7]{4}-){7}[A-Z2-7]{4}$/.test(recoveryKey), recoveryKey);
+
+  check('passphrase unwraps the vault key', same([...await unlockWithPassphrase(keys, PW)], [...vaultKey]));
   check(
-    'v1 vault still decrypts',
-    JSON.stringify(await decryptData(legacy, PW, EMAIL)) === JSON.stringify(DATA)
+    'recovery key unwraps the vault key, sloppy formatting accepted',
+    same([...await unlockWithRecoveryKey(keys, ` ${recoveryKey.toLowerCase().replace(/-/g, ' ')} `)], [...vaultKey])
   );
-  check('v1 detected as legacy', isLegacyPayload(legacy) === true);
+  check('base32 round-trips', same([...parseRecoveryKey(formatRecoveryKey(vaultKey.slice(0, 20)))], [...vaultKey.slice(0, 20)]));
 
-  // --- Current format -------------------------------------------------------
-  const v2 = await encryptData(DATA, PW);
-  const parsed = JSON.parse(v2);
-  check('new payload is v2 at 600k iterations', parsed.v === 2 && parsed.it === 600000);
-  check('v2 not flagged legacy', isLegacyPayload(v2) === false);
-  check(
-    'v2 round-trips',
-    JSON.stringify(await decryptData(v2, PW, EMAIL)) === JSON.stringify(DATA)
-  );
-
-  const second = JSON.parse(await encryptData(DATA, PW));
-  check('salt is random per write', parsed.salt !== second.salt);
-  check('iv is random per write', parsed.iv !== second.iv);
-
-  // --- Failure modes must throw, never return an empty vault ----------------
-  let error = await caught(() => decryptData(v2, 'wrong passphrase', EMAIL));
+  let error = await caught(() => unlockWithPassphrase(keys, 'wrong passphrase'));
   check('wrong passphrase throws DecryptionError', error instanceof DecryptionError, String(error));
 
-  error = await caught(() =>
-    decryptData('{"v":2,"it":10,"salt":"AAAA","iv":"AAAA","data":"AAAA"}', PW, EMAIL)
-  );
-  check(
-    'downgraded KDF parameters rejected',
-    error instanceof DecryptionError && /weakened/.test(error.message),
-    String(error)
-  );
+  error = await caught(() => unlockWithRecoveryKey(keys, 'AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA'));
+  check('wrong recovery key throws DecryptionError', error instanceof DecryptionError, String(error));
 
-  error = await caught(() => decryptData('not json', PW, EMAIL));
+  error = await caught(() => unlockWithPassphrase({ ...keys, it: 1000 }, PW));
+  check('downgraded KDF parameters rejected', error instanceof DecryptionError && /weakened/.test(error.message), String(error));
+
+  const rotated = await changePassphrase(keys, vaultKey, 'a brand new passphrase');
+  check('new passphrase unlocks after change', same([...await unlockWithPassphrase(rotated, 'a brand new passphrase')], [...vaultKey]));
+  check('old passphrase stops working after change', (await caught(() => unlockWithPassphrase(rotated, PW))) instanceof DecryptionError);
+  check('recovery key survives a passphrase change', same([...await unlockWithRecoveryKey(rotated, recoveryKey)], [...vaultKey]));
+
+  // --- Vault payload ----------------------------------------------------------
+  const blob = await encryptVault(DATA, vaultKey);
+  check('vault round-trips', same(await decryptVault(blob, vaultKey), DATA));
+  check('vault is not plaintext', !blob.includes('a.test'));
+  check('iv is random per write', JSON.parse(blob).iv !== JSON.parse(await encryptVault(DATA, vaultKey)).iv);
+
+  error = await caught(() => decryptVault(blob, crypto.getRandomValues(new Uint8Array(32))));
+  check('wrong vault key throws', error instanceof DecryptionError);
+
+  error = await caught(() => decryptVault('not json', vaultKey));
   check('garbage payload throws', error instanceof DecryptionError);
 
-  // A flipped bit must fail the GCM tag rather than decrypt to something.
-  const tampered = JSON.parse(v2);
+  const tampered = JSON.parse(blob);
   const raw = Buffer.from(tampered.data, 'base64');
   raw[0] ^= 1;
   tampered.data = raw.toString('base64');
-  error = await caught(() => decryptData(JSON.stringify(tampered), PW, EMAIL));
+  error = await caught(() => decryptVault(JSON.stringify(tampered), vaultKey));
   check('tampered ciphertext rejected', error instanceof DecryptionError);
 
+  // --- Three-way merge (409 conflict) ------------------------------------------
+  const base = { bookmarks: [bm('a', 'https://a/'), bm('b', 'https://b/'), bm('c', 'https://c/')], folders: [] };
+  const local = { bookmarks: [bm('a', 'https://a/', 'root', 'A edited here'), bm('c', 'https://c/'), bm('l', 'https://l/')], folders: [] };
+  const remote = { bookmarks: [bm('a', 'https://a/'), bm('b', 'https://b/'), bm('r', 'https://r/', 'gone-folder')], folders: [] };
+  const merged = mergeVaults(base, local, remote);
+  const ids = merged.bookmarks.map(b => b.id).sort().join('');
+  check('merge keeps both sides\' additions and honours both deletions', ids === 'alr', ids);
+  check('merge keeps the local edit', merged.bookmarks.find(b => b.id === 'a')?.title === 'A edited here');
+  check('merge rescues a bookmark whose folder vanished', merged.bookmarks.find(b => b.id === 'r')?.folderId === 'root');
+
+  // --- Import without duplicates ----------------------------------------------
+  const vault = { bookmarks: [bm('x', 'https://x/', 'f1')], folders: [{ id: 'f1', name: 'Work', parentId: null, createdAt: 1 }] };
+  const imported = {
+    folders: [{ id: 'n1', name: 'work', parentId: null, createdAt: 2 }, { id: 'n2', name: 'Docs', parentId: 'n1', createdAt: 2 }],
+    bookmarks: [bm('i1', 'https://x/', 'n1'), bm('i2', 'https://y/', 'n2')]
+  };
+  const once = mergeImport(vault, imported);
+  check('import reuses a same-named folder', once.folders.length === 2 && once.folders.find(f => f.name === 'Docs')?.parentId === 'f1', JSON.stringify(once.folders));
+  check('import skips URLs already in the vault', once.bookmarks.length === 2);
+  check('importing twice changes nothing', same(mergeImport(once, imported), once));
+
   // --- Export escaping ------------------------------------------------------
-  const hostile = [
-    {
-      id: 'x',
-      title: '</A><script>alert(1)</script>',
-      url: 'https://evil.test/?a="onload="x',
-      folderId: 'root',
-      createdAt: Date.now()
-    }
-  ];
+  const hostile = [{ id: 'x', title: '</A><script>alert(1)</script>', url: 'https://evil.test/?a="onload="x', folderId: 'root', createdAt: Date.now() }];
   const html = generateNetscapeHTML(hostile, []);
   check('export escapes title', !html.includes('<script>'), html);
   check('export escapes quotes in href', !/HREF="[^"]*"[^>]*onload/.test(html), html);

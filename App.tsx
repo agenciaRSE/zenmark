@@ -1,217 +1,193 @@
-
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { ViewState, Bookmark, Folder, User, LegalSection, AccountType } from './types';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { X, RefreshCw } from 'lucide-react';
+import type { Bookmark, Folder, LegalSection } from './types';
 import Landing from './components/Landing';
-import Auth from './components/Auth';
+import SignIn from './components/SignIn';
+import Unlock from './components/Unlock';
 import Dashboard from './components/Dashboard';
-import TeamsLanding from './components/TeamsLanding';
 import LegalModals from './components/LegalModals';
-import PasswordReset from './components/PasswordReset';
-import { encryptData, decryptData, DecryptionError } from './lib/security';
-import { CloudAPI } from './lib/api';
-import { supabase } from './lib/supabase';
-import { X } from 'lucide-react';
+import { createApi } from './lib/api';
+import type { VaultSession } from './lib/vault-session';
+import type { VaultData } from './lib/vault-sync';
 
+type View = 'booting' | 'landing' | 'signin' | 'verifying' | 'unlock' | 'dashboard';
 
-const STORAGE_KEY_USER_SESSION = 'zenmark_session';
+const SAVE_DEBOUNCE_MS = 800;
 
 const App: React.FC = () => {
-  const [view, setView] = useState<ViewState>('landing');
-  const [authAccountType, setAuthAccountType] = useState<AccountType>('personal');
-  const [initialAuthMode, setInitialAuthMode] = useState<'login' | 'register'>('login');
-  const [user, setUser] = useState<(User & { password?: string }) | null>(null);
+  const api = useMemo(() => createApi(), []);
+  const [view, setView] = useState<View>('booting');
+  const [email, setEmail] = useState('');
+  const [hasVault, setHasVault] = useState(false);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [syncError, setSyncError] = useState<string | null>(null);
   const [activeLegal, setActiveLegal] = useState<LegalSection>(null);
-  const [notification, setNotification] = useState<{type: 'success' | 'error', message: string} | null>(null);
+  const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  // Controlamos si el vault ya ha sido cargado inicialmente para evitar sobreescrituras accidentales
-  const isVaultLoaded = useRef(false);
+  const session = useRef<VaultSession | null>(null);
+  /** JSON of what the server holds, so a state update that came from a save does not save again. */
+  const lastSaved = useRef('');
+  const saving = useRef<Promise<void>>(Promise.resolve());
 
+  const notify = (type: 'success' | 'error', message: string) => setNotification({ type, message });
+
+  const afterSignIn = useCallback(async (signedInEmail: string) => {
+    setEmail(signedInEmail);
+    setHasVault(Boolean(await api.getVault()));
+    setView('unlock');
+  }, [api]);
+
+  // Boot: finish a magic link, or resume an existing session.
   useEffect(() => {
-    const savedSession = localStorage.getItem(STORAGE_KEY_USER_SESSION);
-    if (savedSession) {
-      setView('auth');
-    }
-  }, []);
-
-  useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        setView('passwordRecovery');
+    (async () => {
+      try {
+        const token = new URLSearchParams(window.location.hash.slice(1)).get('t');
+        if (window.location.pathname === '/signin' && token) {
+          setView('verifying');
+          // Drop the token from the address bar and history before anything else.
+          history.replaceState(null, '', '/');
+          const res = await api.verifyLink(token);
+          await afterSignIn(res.email);
+          return;
+        }
+        const me = await api.me();
+        if (me) await afterSignIn(me.email);
+        else setView(window.location.pathname === '/signin' ? 'signin' : 'landing');
+      } catch (err: any) {
+        notify('error', err.message || 'Could not reach ZenMark.');
+        setView('signin');
       }
-    });
-    return () => subscription.unsubscribe();
-  }, []);
-  
+    })();
+  }, [api, afterSignIn]);
+
   useEffect(() => {
-    if (notification) {
-      const timer = setTimeout(() => setNotification(null), 6000);
-      return () => clearTimeout(timer);
-    }
+    if (!notification) return;
+    const timer = setTimeout(() => setNotification(null), 6000);
+    return () => clearTimeout(timer);
   }, [notification]);
 
-  useEffect(() => {
-    if (syncError) {
-      setNotification({ type: 'error', message: syncError });
-    }
-  }, [syncError]);
+  const applyVault = (data: VaultData) => {
+    lastSaved.current = JSON.stringify(data);
+    setBookmarks(data.bookmarks);
+    setFolders(data.folders);
+  };
 
-  const loadFromCloud = useCallback(async (userData: User & { password?: string }) => {
-    if (!userData.password) return;
-    setIsLoading(true);
-    try {
-      const encryptedVault = await CloudAPI.fetchVault();
-      if (encryptedVault) {
-        const decrypted = await decryptData(encryptedVault, userData.password, userData.email);
-        setBookmarks(decrypted?.bookmarks || []);
-        setFolders(decrypted?.folders || []);
-      }
-      // Only now is it safe to let the sync effect write: until the remote
-      // vault has been read and decrypted, an upload would replace real data
-      // with the empty in-memory state.
-      isVaultLoaded.current = true;
-    } catch (err) {
-      console.error("Cloud fetch failed", err);
-      isVaultLoaded.current = false;
-      setSyncError(
-        err instanceof DecryptionError
-          ? "Could not decrypt your vault. Syncing is paused so your stored data is not overwritten."
-          : "Failed to fetch vault from cloud. Syncing is paused."
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (user && view === 'dashboard') {
-      loadFromCloud(user);
-    }
-  }, [user, view, loadFromCloud]);
-
-  // Sincronización Automática con Debounce más agresivo y validación de carga
-  useEffect(() => {
-    const sync = async () => {
-      // CRITICO: Solo sincronizamos si el vault ya se cargó inicialmente. 
-      if (!isVaultLoaded.current || !user?.password) return;
-
-      setIsSyncing(true);
-      setSyncError(null);
-      try {
-        const encrypted = await encryptData({ bookmarks, folders }, user.password);
-        await CloudAPI.saveVault(encrypted);
-        console.debug("Vault synchronized successfully.");
-      } catch (err) {
-        console.error("Sync error", err);
-        setSyncError("Cloud sync failed. Data is only saved locally.");
-      } finally {
-        setIsSyncing(false);
-      }
-    };
-
-    const debounceSync = setTimeout(sync, 800);
-    return () => clearTimeout(debounceSync);
-  }, [bookmarks, folders, user]);
-
-  const handleLoginSuccess = (userData: User & { password?: string }) => {
-    setUser(userData);
-    // Only a flag: the previous version persisted the account email and name in
-    // localStorage, which is readable by any script on the origin and is not
-    // needed — it just decides which view to show on reload.
-    localStorage.setItem(STORAGE_KEY_USER_SESSION, '1');
+  const handleUnlocked = (unlocked: VaultSession, data: VaultData) => {
+    session.current = unlocked;
+    applyVault(data);
     setView('dashboard');
   };
 
-  const handleLogout = () => {
-    if (isSyncing) {
-      if (!confirm("Sync in progress. Do you want to logout anyway? Recent changes might be lost.")) return;
-    }
-    setUser(null);
+  // Debounced, serialised saves. The session merges with other devices on conflict.
+  useEffect(() => {
+    if (view !== 'dashboard' || !session.current) return;
+    const current: VaultData = { bookmarks, folders };
+    if (JSON.stringify(current) === lastSaved.current) return;
+
+    const timer = setTimeout(() => {
+      saving.current = saving.current.then(async () => {
+        const active = session.current;
+        if (!active) return;
+        setIsSyncing(true);
+        try {
+          const stored = await active.save(current);
+          const storedJson = JSON.stringify(stored);
+          lastSaved.current = storedJson;
+          // Another device changed the vault meanwhile: show the merged result.
+          if (storedJson !== JSON.stringify(current)) applyVault(stored);
+        } catch (err: any) {
+          notify('error', `Not saved: ${err.message} Your changes stay on this page and are retried on the next edit.`);
+        } finally {
+          setIsSyncing(false);
+        }
+      });
+    }, SAVE_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [bookmarks, folders, view]);
+
+  // Warn before closing the tab with unsaved edits.
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (view === 'dashboard' && JSON.stringify({ bookmarks, folders }) !== lastSaved.current) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [bookmarks, folders, view]);
+
+  const clearVault = () => {
+    session.current = null;
+    lastSaved.current = '';
     setBookmarks([]);
     setFolders([]);
-    isVaultLoaded.current = false;
-    localStorage.removeItem(STORAGE_KEY_USER_SESSION);
+  };
+
+  const lockOrSignOut = async (signOut: boolean) => {
+    await saving.current;
+    clearVault();
+    if (!signOut) {
+      setView('unlock');
+      return;
+    }
+    await api.logout().catch(() => undefined);
+    setEmail('');
     setView('landing');
   };
 
-  const handleStartPersonal = () => {
-    setAuthAccountType('personal');
-    setInitialAuthMode('register');
-    setView('auth');
-  };
-  
-  const handleStartTeams = () => {
-    setAuthAccountType('teams');
-    setInitialAuthMode('register');
-    setView('auth');
+  const handleChangePassphrase = async (newPassphrase: string) => {
+    if (!session.current) return;
+    await saving.current;
+    applyVault(await session.current.changePassphrase(newPassphrase, { bookmarks, folders }));
+    notify('success', 'Passphrase changed. Use it next time you unlock.');
   };
 
-  const handleSignIn = (accountType: AccountType) => {
-    setAuthAccountType(accountType);
-    setInitialAuthMode('login');
-    setView('auth');
-  };
-  
-  const handlePasswordResetSuccess = () => {
-    setView('auth');
-    setInitialAuthMode('login');
-    setNotification({type: 'success', message: 'Your passphrase has been successfully updated. You can now sign in.'});
+  const handleDeleteAccount = async (confirmEmail: string) => {
+    await api.deleteAccount(confirmEmail);
+    clearVault();
+    setEmail('');
+    setView('landing');
+    notify('success', 'Your account and vault were deleted.');
   };
 
   return (
     <div className="min-h-screen bg-black text-white selection:bg-white selection:text-black">
+      {(view === 'booting' || view === 'verifying') && (
+        <div className="min-h-screen flex flex-col items-center justify-center gap-4 text-zinc-400">
+          <RefreshCw size={24} className="animate-spin" />
+          <p>{view === 'verifying' ? 'Signing you in…' : 'Loading…'}</p>
+        </div>
+      )}
       {view === 'landing' && (
-        <Landing 
-          onRegister={handleStartPersonal}
-          onLogin={() => handleSignIn('personal')}
-          onOpenLegal={setActiveLegal} 
-          onOpenTeams={() => setView('teams')}
-        />
+        <Landing onRegister={() => setView('signin')} onLogin={() => setView('signin')} onOpenLegal={setActiveLegal} />
       )}
-      {view === 'teams' && (
-        <TeamsLanding 
-          onBack={() => setView('landing')} 
-          onRegister={handleStartTeams}
-          onLogin={() => handleSignIn('teams')}
-        />
+      {view === 'signin' && <SignIn api={api} onSignedIn={afterSignIn} onBack={() => setView('landing')} />}
+      {view === 'unlock' && (
+        <Unlock api={api} email={email} hasVault={hasVault} onUnlocked={handleUnlocked} onSignOut={() => lockOrSignOut(true)} />
       )}
-      {view === 'auth' && (
-        <Auth 
-          accountType={authAccountType} 
-          onLogin={handleLoginSuccess} 
-          onBack={() => setView('landing')} 
-          initialMode={initialAuthMode} 
-        />
-      )}
-      {view === 'passwordRecovery' && (
-        <PasswordReset onSuccess={handlePasswordResetSuccess} />
-      )}
-      {view === 'dashboard' && user && (
-        <Dashboard 
-          user={user} 
-          onLogout={handleLogout}
+      {view === 'dashboard' && (
+        <Dashboard
+          user={{ email }}
+          onLock={() => lockOrSignOut(false)}
+          onLogout={() => lockOrSignOut(true)}
+          onChangePassphrase={handleChangePassphrase}
+          onDeleteAccount={handleDeleteAccount}
           bookmarks={bookmarks}
           setBookmarks={setBookmarks}
           folders={folders}
           setFolders={setFolders}
           isSyncing={isSyncing}
-          isLoading={isLoading}
         />
       )}
-      
-      {activeLegal && (
-        <LegalModals section={activeLegal} onClose={() => setActiveLegal(null)} />
-      )}
-      
+
+      {activeLegal && <LegalModals section={activeLegal} onClose={() => setActiveLegal(null)} />}
+
       {notification && (
-        <div className={`fixed bottom-6 right-6 z-[100] max-w-sm p-4 border rounded-2xl backdrop-blur-xl flex items-start gap-3 animate-in fade-in slide-in-from-bottom-4 ${notification.type === 'error' ? 'bg-red-500/10 border-red-500/20' : 'bg-emerald-500/10 border-emerald-500/20'}`}>
-          <div className={`w-2 h-2 mt-1.5 rounded-full ${notification.type === 'error' ? 'bg-red-500' : 'bg-emerald-500'} animate-pulse shrink-0`} />
-          <span className={`text-xs font-bold uppercase tracking-widest ${notification.type === 'error' ? 'text-red-500' : 'text-emerald-500'}`}>{notification.message}</span>
-          <button onClick={() => setNotification(null)} className="ml-auto -mr-1 -mt-1 p-1 text-zinc-500 hover:text-white"><X size={14} /></button>
+        <div
+          role="status"
+          className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-[300] sm:max-w-sm p-4 border rounded-2xl backdrop-blur-xl flex items-start gap-3 ${notification.type === 'error' ? 'bg-red-950/80 border-red-500/30 text-red-200' : 'bg-emerald-950/80 border-emerald-500/30 text-emerald-200'}`}
+        >
+          <span className="text-sm">{notification.message}</span>
+          <button onClick={() => setNotification(null)} aria-label="Dismiss" className="ml-auto p-1 text-zinc-400 hover:text-white"><X size={16} /></button>
         </div>
       )}
     </div>

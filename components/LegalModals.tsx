@@ -19,11 +19,11 @@ const LegalModals: React.FC<LegalModalsProps> = ({ section, onClose }) => {
         <>
           <p>At ZenMark, privacy is not a feature; it is the fundamental architecture. We operate under a <strong>Zero-Knowledge</strong> mandate.</p>
           <h4 className="text-white font-bold mt-6 mb-2">Encryption Standards</h4>
-          <p>Your data is encrypted client-side using 256-bit AES-GCM. We utilize PBKDF2 with 100,000 iterations to derive your keys. We never transmit your master passphrase to our servers.</p>
+          <p>Your data is encrypted client-side using 256-bit AES-GCM. Your passphrase is stretched with PBKDF2 (600,000 iterations) on your device and never sent to our servers.</p>
           <h4 className="text-white font-bold mt-6 mb-2">Data Collection</h4>
-          <p>We collect only your email address for identity verification and account synchronization. We do not track your browsing habits, IP address, or location.</p>
+          <p>We collect only your email address for identity verification and account synchronization. We do not track your browsing habits or location. Your IP address is used only to limit abuse of the sign-in form and is not stored by us.</p>
           <h4 className="text-white font-bold mt-6 mb-2">Third Parties</h4>
-          <p>We do not sell, rent, or trade your personal data. Our infrastructure partner (Supabase) hosts only your encrypted blobs which are indecipherable without your key.</p>
+          <p>We do not sell, rent, or trade your personal data. Our hosting provider (Cloudflare) stores only your encrypted vault, which cannot be decrypted without your passphrase or recovery key.</p>
         </>
       )
     },
@@ -34,7 +34,7 @@ const LegalModals: React.FC<LegalModalsProps> = ({ section, onClose }) => {
         <>
           <p>By initializing a ZenMark vault, you accept full responsibility for your digital assets.</p>
           <h4 className="text-white font-bold mt-6 mb-2">The Passphrase Rule</h4>
-          <p>You are the sole custodian of your Master Passphrase. If lost, ZenMark cannot recover your data. We do not have "backdoors" or password reset capabilities for your encrypted vault.</p>
+          <p>You are the sole custodian of your vault passphrase and recovery key. If you lose both, ZenMark cannot recover your data. We do not have "backdoors" or password reset capabilities for your encrypted vault.</p>
           <h4 className="text-white font-bold mt-6 mb-2">Permitted Use</h4>
           <p>ZenMark is provided "as is" for personal and professional knowledge management. Users are prohibited from using the platform for illegal storage of data that violates international laws.</p>
           <h4 className="text-white font-bold mt-6 mb-2">Account Termination</h4>

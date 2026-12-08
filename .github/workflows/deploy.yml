@@ -1,8 +1,8 @@
 name: Deploy to Cloudflare Workers
 
+# Manual until the Cloudflare account is set up (docs/DEPLOY.md). Then
+# re-enable:  push: { branches: [main] }
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -33,9 +33,13 @@ jobs:
 
       - name: Build
         run: npm run build
-        env:
-          # Supabase values fall back to shared/app-config.ts when unset.
-          VITE_APP_ORIGIN: https://www.zenmark.one
+
+      - name: Apply D1 migrations
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 migrations apply zenmark --remote
 
       - name: Deploy
         uses: cloudflare/wrangler-action@v3

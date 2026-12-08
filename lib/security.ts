@@ -1,27 +1,35 @@
 /**
- * ZenMark Security & Utility Module v3.0
- * Implements Zero-Knowledge encryption and Bookmark parsing/generation utilities.
+ * ZenMark security module: vault cryptography plus bookmark parsing/export.
+ *
+ * Key model (payload v3)
+ * ----------------------
+ * Every vault has a random 256-bit vault key. It never leaves the client
+ * unencrypted. Two wrapped copies are stored next to the vault:
+ *
+ *   - `pass`: wrapped with a key derived from the vault passphrase
+ *             (PBKDF2-SHA256, 600k iterations, random salt);
+ *   - `rec`:  wrapped with a key derived from the recovery key
+ *             (160 random bits shown to the user once, HKDF-SHA256).
+ *
+ * Signing in (magic link) and unlocking (passphrase) are separate: the server
+ * authenticates the email but never sees the passphrase, the recovery key or
+ * the vault key. Changing the passphrase re-wraps the vault key; the bookmarks
+ * are not re-encrypted. Losing both the passphrase and the recovery key loses
+ * the vault, by design.
+ *
+ * The vault itself is gzip-compressed JSON encrypted with AES-256-GCM.
  */
 
 const ALGO = 'AES-GCM';
-
-/**
- * Legacy parameters (payload v1): fixed 100k iterations and the account email
- * used directly as the KDF salt. Kept only so existing vaults stay readable.
- */
-const LEGACY_ITERATIONS = 100000;
-
-/**
- * Current parameters (payload v2): OWASP-recommended iteration count for
- * PBKDF2-SHA256 plus a per-vault random salt.
- */
-const CURRENT_VERSION = 2;
-const CURRENT_ITERATIONS = 600000;
+const KEYS_VERSION = 3;
+const PBKDF2_ITERATIONS = 600000;
+/** Refuse stored parameters weaker than this: a tampered server copy must not downgrade the KDF. */
+const MIN_ITERATIONS = 600000;
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
-
-/** Refuse to derive a key with parameters weaker than the original release. */
-const MIN_ACCEPTED_ITERATIONS = LEGACY_ITERATIONS;
+const VAULT_KEY_BYTES = 32;
+const RECOVERY_BYTES = 20;
+const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
 /** Upper bounds for untrusted import files, to keep parsing bounded. */
 const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
@@ -35,173 +43,224 @@ export class DecryptionError extends Error {
   }
 }
 
-// Helper: Convert string to buffer
-const strToBuf = (str: string) => new TextEncoder().encode(str);
+/** Stored next to the vault. Holds only wrapped (encrypted) copies of the vault key. */
+export interface VaultKeys {
+  v: 3;
+  kdf: 'PBKDF2-SHA256';
+  it: number;
+  salt: string;
+  pass: { iv: string; key: string };
+  rec: { iv: string; key: string };
+}
 
-/**
- * Convert buffer to base64 safely without stack overflow
- */
-const bufToBase64 = (buf: ArrayBuffer | Uint8Array): string => {
-  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+const asBuf = (bytes: Uint8Array) => bytes as unknown as BufferSource;
+
+export const bytesToBase64 = (bytes: Uint8Array): string => {
   let binary = '';
-  const len = bytes.byteLength;
-  for (let i = 0; i < len; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
+  for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
   return btoa(binary);
 };
 
-/**
- * Convert base64 to buffer safely
- */
-const base64ToBuf = (base64: string): Uint8Array => {
-  if (typeof base64 !== 'string' || !base64) {
-    throw new DecryptionError('Invalid base64 data structure');
-  }
+export const base64ToBytes = (base64: string): Uint8Array => {
+  if (typeof base64 !== 'string' || !base64) throw new DecryptionError('Invalid base64 data');
   try {
     const binary = atob(base64);
-    const len = binary.length;
-    const bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++) {
-      bytes[i] = binary.charCodeAt(i);
-    }
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     return bytes;
   } catch {
-    throw new DecryptionError('Invalid base64 data structure');
+    throw new DecryptionError('Invalid base64 data');
   }
 };
 
-/**
- * Derives a cryptographic key from a password and a raw binary salt.
- */
-async function deriveKey(
-  password: string,
-  salt: Uint8Array,
-  iterations: number
-): Promise<CryptoKey> {
-  if (!Number.isInteger(iterations) || iterations < MIN_ACCEPTED_ITERATIONS) {
+const random = (n: number) => crypto.getRandomValues(new Uint8Array(n));
+
+const aesKey = (raw: Uint8Array) =>
+  crypto.subtle.importKey('raw', asBuf(raw), ALGO, false, ['encrypt', 'decrypt']);
+
+async function seal(key: CryptoKey, plain: Uint8Array) {
+  const iv = random(IV_BYTES);
+  const data = new Uint8Array(await crypto.subtle.encrypt({ name: ALGO, iv: asBuf(iv) }, key, asBuf(plain)));
+  return { iv: bytesToBase64(iv), data: bytesToBase64(data) };
+}
+
+async function open(key: CryptoKey, iv: string, data: string, what: string): Promise<Uint8Array> {
+  try {
+    const plain = await crypto.subtle.decrypt(
+      { name: ALGO, iv: asBuf(base64ToBytes(iv)) },
+      key,
+      asBuf(base64ToBytes(data))
+    );
+    return new Uint8Array(plain);
+  } catch (err) {
+    if (err instanceof DecryptionError) throw err;
+    // AES-GCM tag mismatch: wrong secret or tampered data.
+    throw new DecryptionError(what);
+  }
+}
+
+async function passphraseKey(passphrase: string, salt: Uint8Array, iterations: number) {
+  if (!Number.isInteger(iterations) || iterations < MIN_ITERATIONS) {
     throw new DecryptionError('Refusing to derive a key with weakened KDF parameters');
   }
-
-  const baseKey = await crypto.subtle.importKey(
-    'raw',
-    strToBuf(password),
-    'PBKDF2',
-    false,
-    ['deriveKey']
-  );
-
+  const base = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
-    {
-      name: 'PBKDF2',
-      salt: salt as unknown as BufferSource,
-      iterations,
-      hash: 'SHA-256'
-    },
-    baseKey,
+    { name: 'PBKDF2', salt: asBuf(salt), iterations, hash: 'SHA-256' },
+    base,
     { name: ALGO, length: 256 },
     false,
     ['encrypt', 'decrypt']
   );
 }
 
-/** The salt used by payload v1: the normalised email, as raw UTF-8 bytes. */
-const legacySalt = (email: string) => strToBuf(email.toLowerCase().trim());
-
-/**
- * Encrypts data object using AES-GCM with a random per-write salt and IV.
- * Always writes the current payload version, so re-saving an old vault
- * transparently upgrades it to the stronger KDF parameters.
- */
-export async function encryptData(data: any, password: string, _email?: string): Promise<string> {
-  const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES));
-  const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
-  const key = await deriveKey(password, salt, CURRENT_ITERATIONS);
-  const encodedData = strToBuf(JSON.stringify(data));
-
-  const encrypted = await crypto.subtle.encrypt(
-    { name: ALGO, iv: iv as unknown as BufferSource },
-    key,
-    encodedData as unknown as BufferSource
+async function recoveryKeyKey(recovery: Uint8Array, salt: Uint8Array) {
+  const base = await crypto.subtle.importKey('raw', asBuf(recovery), 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'HKDF', hash: 'SHA-256', salt: asBuf(salt), info: asBuf(enc.encode('zenmark-recovery-v3')) },
+    base,
+    { name: ALGO, length: 256 },
+    false,
+    ['encrypt', 'decrypt']
   );
+}
 
-  return JSON.stringify({
-    v: CURRENT_VERSION,
-    kdf: 'PBKDF2-SHA256',
-    it: CURRENT_ITERATIONS,
-    salt: bufToBase64(salt),
-    iv: bufToBase64(iv),
-    data: bufToBase64(encrypted)
-  });
+/** Recovery key as shown to the user: 32 base32 characters in groups of four. */
+export function formatRecoveryKey(bytes: Uint8Array): string {
+  let bits = 0;
+  let value = 0;
+  let out = '';
+  for (const byte of bytes) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      out += BASE32[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) out += BASE32[(value << (5 - bits)) & 31];
+  return out.match(/.{1,4}/g)!.join('-');
+}
+
+/** Accepts the recovery key with or without dashes, spaces or lowercase. */
+export function parseRecoveryKey(input: string): Uint8Array {
+  const clean = input.toUpperCase().replace(/[^A-Z2-7]/g, '');
+  if (clean.length !== Math.ceil((RECOVERY_BYTES * 8) / 5)) {
+    throw new DecryptionError('That recovery key is not the right length');
+  }
+  const out: number[] = [];
+  let bits = 0;
+  let value = 0;
+  for (const ch of clean) {
+    value = (value << 5) | BASE32.indexOf(ch);
+    bits += 5;
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+  }
+  return new Uint8Array(out.slice(0, RECOVERY_BYTES));
 }
 
 /**
- * Decrypts AES-GCM data.
- *
- * Throws `DecryptionError` on any failure. It deliberately never returns a
- * placeholder value: callers use the result to decide whether the vault is
- * loaded, and a silent empty result would let an unrelated failure overwrite
- * the stored vault with nothing.
+ * Creates a new vault key and its two wrapped copies.
+ * Returns the raw vault key (keep in memory only) and the recovery key (show once).
  */
-export async function decryptData(
-  encryptedStr: string,
-  password: string,
-  email: string
-): Promise<any> {
+export async function createVaultKeys(passphrase: string) {
+  const vaultKey = random(VAULT_KEY_BYTES);
+  const recovery = random(RECOVERY_BYTES);
+  const salt = random(SALT_BYTES);
+
+  const pass = await seal(await passphraseKey(passphrase, salt, PBKDF2_ITERATIONS), vaultKey);
+  const rec = await seal(await recoveryKeyKey(recovery, salt), vaultKey);
+
+  const keys: VaultKeys = {
+    v: KEYS_VERSION,
+    kdf: 'PBKDF2-SHA256',
+    it: PBKDF2_ITERATIONS,
+    salt: bytesToBase64(salt),
+    pass: { iv: pass.iv, key: pass.data },
+    rec: { iv: rec.iv, key: rec.data }
+  };
+  return { keys, vaultKey, recoveryKey: formatRecoveryKey(recovery) };
+}
+
+function parseKeys(stored: string | VaultKeys): VaultKeys {
+  let keys: VaultKeys;
+  try {
+    keys = typeof stored === 'string' ? JSON.parse(stored) : stored;
+  } catch {
+    throw new DecryptionError('Vault keys are not valid JSON');
+  }
+  if (!keys || keys.v !== KEYS_VERSION || !keys.pass || !keys.rec || !keys.salt) {
+    throw new DecryptionError('Vault keys are malformed');
+  }
+  return keys;
+}
+
+const checkVaultKey = (key: Uint8Array) => {
+  if (key.byteLength !== VAULT_KEY_BYTES) throw new DecryptionError('Vault key has the wrong size');
+  return key;
+};
+
+export async function unlockWithPassphrase(stored: string | VaultKeys, passphrase: string) {
+  const keys = parseKeys(stored);
+  const kek = await passphraseKey(passphrase, base64ToBytes(keys.salt), keys.it);
+  return checkVaultKey(await open(kek, keys.pass.iv, keys.pass.key, 'Wrong passphrase'));
+}
+
+export async function unlockWithRecoveryKey(stored: string | VaultKeys, recoveryKey: string) {
+  const keys = parseKeys(stored);
+  const kek = await recoveryKeyKey(parseRecoveryKey(recoveryKey), base64ToBytes(keys.salt));
+  return checkVaultKey(await open(kek, keys.rec.iv, keys.rec.key, 'Wrong recovery key'));
+}
+
+/** Re-wraps the vault key under a new passphrase. The recovery copy is kept as is. */
+export async function changePassphrase(stored: string | VaultKeys, vaultKey: Uint8Array, newPassphrase: string) {
+  const keys = parseKeys(stored);
+  const salt = base64ToBytes(keys.salt);
+  const pass = await seal(await passphraseKey(newPassphrase, salt, keys.it), checkVaultKey(vaultKey));
+  return { ...keys, pass: { iv: pass.iv, key: pass.data } } satisfies VaultKeys;
+}
+
+async function gzip(bytes: Uint8Array): Promise<Uint8Array> {
+  const stream = new Blob([asBuf(bytes) as BlobPart]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
+  const stream = new Blob([asBuf(bytes) as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/** Encrypts the vault contents with the vault key. Fresh IV on every write. */
+export async function encryptVault(data: unknown, vaultKey: Uint8Array): Promise<string> {
+  const sealed = await seal(await aesKey(checkVaultKey(vaultKey)), await gzip(enc.encode(JSON.stringify(data))));
+  return JSON.stringify({ v: KEYS_VERSION, z: 'gzip', iv: sealed.iv, data: sealed.data });
+}
+
+/**
+ * Decrypts the vault. Throws `DecryptionError` on any failure and never
+ * returns a placeholder: callers use the result to decide whether the vault is
+ * loaded, and a silent empty result would let a failure overwrite the stored
+ * vault with nothing.
+ */
+export async function decryptVault(blob: string, vaultKey: Uint8Array): Promise<any> {
   let payload: any;
   try {
-    payload = JSON.parse(encryptedStr);
+    payload = JSON.parse(blob);
   } catch {
     throw new DecryptionError('Vault payload is not valid JSON');
   }
-
-  if (!payload || typeof payload !== 'object' || typeof payload.data !== 'string') {
+  if (!payload || payload.v !== KEYS_VERSION || typeof payload.data !== 'string') {
     throw new DecryptionError('Vault payload is malformed');
   }
-
-  const version = typeof payload.v === 'number' ? payload.v : 1;
-  let salt: Uint8Array;
-  let iterations: number;
-
-  if (version >= 2) {
-    salt = base64ToBuf(payload.salt);
-    iterations = typeof payload.it === 'number' ? payload.it : CURRENT_ITERATIONS;
-  } else {
-    salt = legacySalt(email);
-    iterations = LEGACY_ITERATIONS;
-  }
-
-  const key = await deriveKey(password, salt, iterations);
-
-  let decrypted: ArrayBuffer;
+  const plain = await open(await aesKey(checkVaultKey(vaultKey)), payload.iv, payload.data, 'Vault data is corrupted');
   try {
-    decrypted = await crypto.subtle.decrypt(
-      { name: ALGO, iv: base64ToBuf(payload.iv) as unknown as BufferSource },
-      key,
-      base64ToBuf(payload.data) as unknown as BufferSource
-    );
-  } catch {
-    // AES-GCM authentication failed: wrong passphrase or tampered ciphertext.
-    throw new DecryptionError('Wrong passphrase or corrupted vault data');
-  }
-
-  try {
-    return JSON.parse(new TextDecoder().decode(decrypted));
+    return JSON.parse(dec.decode(payload.z === 'gzip' ? await gunzip(plain) : plain));
   } catch {
     throw new DecryptionError('Decrypted vault is not valid JSON');
-  }
-}
-
-/**
- * Reports whether a stored payload still uses the legacy KDF parameters and
- * should be re-encrypted on the next write.
- */
-export function isLegacyPayload(encryptedStr: string): boolean {
-  try {
-    const payload = JSON.parse(encryptedStr);
-    return !payload || typeof payload.v !== 'number' || payload.v < CURRENT_VERSION;
-  } catch {
-    return false;
   }
 }
 

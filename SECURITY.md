@@ -1,90 +1,88 @@
 # Security model
 
-## Threat model
+## The claim
 
-ZenMark's claim is that the operator cannot read your bookmarks. The vault is
-encrypted in the browser with a key derived from the master passphrase; the
-server stores an opaque blob.
+The operator cannot read your bookmarks. The server authenticates an email
+address and stores two opaque strings per account: the wrapped vault keys and
+the encrypted vault. It never receives the vault passphrase, the recovery key
+or the vault key.
 
-That claim holds against a curious or compromised backend. It does **not**
-hold against script execution on the app's own origin — anything running there
-can read the passphrase out of memory. That is why the transport hardening
-below matters as much as the cryptography.
+That holds against a curious or compromised backend and database. It does
+**not** hold against script running on the app's own origin, which can read
+secrets from memory; hence the transport hardening below. It also does not
+protect against a malicious update of the web app itself: as with any
+web-delivered E2E product, you trust the code the server ships.
+
+## Sign-in and unlock are separate
+
+| Step | Proves | Secret | Leaves the device? |
+| --- | --- | --- | --- |
+| Sign in | You own the email | One-time link or 8-digit code | Yes, to the server |
+| Unlock | You may decrypt | Vault passphrase | Never |
+
+Sign-in: `POST /api/auth/start` emails a link and a code, valid 15 minutes and
+single use. The link carries its token in the URL fragment, so the browser never
+sends it in a request line, it is not logged, and mail scanners that prefetch
+links cannot consume it; the page posts it to `/api/auth/verify`. Codes allow 5
+attempts per issued code, at most 5 codes per address per hour, and 10 requests
+per minute per IP. Tokens and codes are stored as SHA-256 hashes only.
+
+Sessions: 256-bit random tokens, stored hashed, 90 days. The web app gets an
+`__Host-` cookie (`HttpOnly; Secure; SameSite=Strict`) and every cookie-backed
+write must also carry a same-origin `Origin` header. The extension gets a
+bearer token instead.
 
 ## Cryptography
 
 | | |
 | --- | --- |
-| KDF | PBKDF2-HMAC-SHA256, 600,000 iterations, 16-byte random salt |
-| Cipher | AES-256-GCM, 12-byte random IV per write |
-| Payload | `{ v, kdf, it, salt, iv, data }` |
+| Vault key | 256 random bits, generated on the device |
+| Passphrase KDF | PBKDF2-HMAC-SHA256, 600,000 iterations, 16-byte random salt |
+| Recovery key | 160 random bits, shown once as 32 base32 characters; HKDF-SHA256 |
+| Key wrapping | AES-256-GCM, one copy under each derived key |
+| Vault | gzip, then AES-256-GCM with a fresh 12-byte IV on every write |
 
-Vaults written before this change (`v1`) used 100,000 iterations and the
-account email as the salt. They are still readable: `decryptData` reads the
-parameters from the payload. Every write emits `v2`, so a vault is upgraded
-the first time it is saved after signing in.
+The client refuses stored KDF parameters below 600,000 iterations, so a
+tampered server copy cannot downgrade the derivation. Changing the passphrase
+re-wraps the vault key; the recovery key keeps working. Losing both the
+passphrase and the recovery key loses the vault: nobody can reset it.
 
-`decryptData` throws rather than returning a placeholder. Callers use its
-result to decide whether the vault is loaded, and a silent empty result
-previously meant a failed decryption would be synced back as an empty vault,
-destroying the stored data.
+`decryptVault` throws rather than returning a placeholder: callers use the
+result to decide whether the vault is loaded, and a silent empty result would
+let a failure overwrite the stored vault with nothing.
+
+## Concurrent devices
+
+Every write names the version it was based on. The server applies it only if
+that is still the current version (`UPDATE … WHERE version = ?`); otherwise it
+answers 409 and the client merges three-way (last synced, local, server) and
+retries. A device can no longer silently overwrite another's changes.
 
 ## Transport and headers
 
-`shared/security-headers.ts` is the single source of truth. The Cloudflare
-Worker sets the real headers; the Vite build injects an equivalent `<meta>` CSP
-so the bundle is protected under any static host.
+`shared/security-headers.ts` is the single source of truth. `script-src` and
+`connect-src` are `'self'` with no `'unsafe-inline'` or `'unsafe-eval'`. Also
+set: HSTS (2 years, preload-eligible), `frame-ancestors 'none'` +
+`X-Frame-Options: DENY`, `nosniff`, `strict-origin-when-cross-origin`, a
+deny-by-default `Permissions-Policy`, and COOP/CORP `same-origin`.
 
-`script-src` is `'self'` with no `'unsafe-inline'` and no `'unsafe-eval'`. This
-is only possible because React, the Supabase client, Tailwind and the Inter
-font are compiled into the bundle. Reintroducing a runtime CDN dependency would
-force the policy back open — add the package to `package.json` instead.
+## Data outside the vault
 
-Also set: HSTS (2 years, preload-eligible), `frame-ancestors 'none'` +
-`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
-`Referrer-Policy: strict-origin-when-cross-origin`, a deny-by-default
-`Permissions-Policy`, and `Cross-Origin-Opener-Policy`/`-Resource-Policy` at
-`same-origin`.
-
-## Data handled outside the vault
-
-- **Supabase auth session** — persisted by `supabase-js` (localStorage in the
-  web app, `chrome.storage.local` in the extension). This is the login session,
-  not the encryption key.
-- **`zenmark_session` in localStorage** — a bare flag deciding which view to
-  render on reload. It used to hold the account email and name.
-- **Nothing is sent to third parties.** Bookmark icons are rendered from the
-  hostname locally; they were previously fetched from `google.com/s2/favicons`,
-  which disclosed every URL in an end-to-end encrypted vault to Google.
+- **Account:** email, creation time, session and login-token hashes.
+- **Vault size and save times** are visible to the server.
+- **Nothing goes to third parties.** Bookmark icons are drawn from the hostname
+  locally instead of being fetched from a favicon service, which would disclose
+  every URL in the vault.
 
 ## Browser extension
 
-The master passphrase and the decrypted vault live in `chrome.storage.session`:
-in-memory, wiped when the browser closes, unreadable from content scripts. They
-were previously written to `chrome.storage.local`, which persists to disk in
-cleartext — anyone with the browser profile could read both the bookmarks and
-the passphrase that decrypts the cloud copy.
+The vault key and the decrypted vault live in `chrome.storage.session`:
+in memory, wiped when the browser closes, unreadable from content scripts. The
+passphrase is used once to unwrap the key and is never stored. The API session
+token lives in `chrome.storage.local`; it signs in but cannot decrypt.
 
-The consequence is intentional: **the vault locks on browser restart** and the
-user signs in again.
-
-Permissions are `storage`, `bookmarks`, `alarms`, `activeTab`. The `tabs`
-permission and `host_permissions: *://*/*` — which granted read access to every
-site the user visits — have been removed.
-
-## Server-side controls this repo does not cover
-
-The client is only half the story. Verify in the Supabase dashboard that:
-
-- Row-level security is **enabled** on `vaults`, `organizations`,
-  `organization_members` and `profiles`, with policies restricting each row to
-  its owner. The client filters by `user_id`, but that is defence in depth, not
-  the control.
-- The `invite_team_member` RPC is `SECURITY DEFINER` and checks that the caller
-  is an owner or admin of the organization it is invited into. Without that
-  check any authenticated user can invite themselves into any team.
-- Redirect URLs are restricted to the production origins.
-- Email confirmation is required for sign-up.
+Permissions: `storage`, `bookmarks`, `alarms`, `activeTab`, and host access to
+`https://zenmark.one/*` only.
 
 ## Reporting
 

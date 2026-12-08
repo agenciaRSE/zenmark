@@ -17,31 +17,44 @@ import { pathToFileURL } from 'node:url';
 
 const dir = await mkdtemp(path.join(tmpdir(), 'zenmark-ext-'));
 
-/** Replaces the Supabase client with a stub so no network call is attempted. */
+/**
+ * Replaces the background's `createApi` with an in-memory server, so no
+ * network call is attempted. Only the background's own import is swapped
+ * (`../../../lib/api`); lib/vault-session keeps the real module for ApiError.
+ */
 const stubCloudApi = {
   name: 'stub-cloud-api',
   setup(pluginBuild) {
-    pluginBuild.onResolve({ filter: /(^|\/)lib\/api$/ }, () => ({
-      path: 'cloud-api-stub',
-      namespace: 'stub'
-    }));
+    pluginBuild.onResolve({ filter: /\/lib\/api$/ }, args =>
+      args.importer.includes('background') ? { path: 'cloud-api-stub', namespace: 'stub' } : undefined
+    );
     pluginBuild.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
       contents: `
-        export const CloudAPI = {
-          calls: [],
-          _vault: null,
-          async login(email, password) {
-            CloudAPI.calls.push(['login', email]);
-            if (password === 'wrong') throw new Error('Invalid login credentials');
-            return { email, name: 'Test', accountType: 'personal' };
-          },
-          async register() { CloudAPI.calls.push(['register']); return {}; },
-          async signOut() { CloudAPI.calls.push(['signOut']); },
-          async saveVault(blob) { CloudAPI.calls.push(['saveVault']); CloudAPI._vault = blob; return true; },
-          async fetchVault() { CloudAPI.calls.push(['fetchVault']); return CloudAPI._vault; },
-        };
-        // Exposed so the test can inspect what the worker sent upstream.
-        globalThis.__ZENMARK_CLOUD_API = CloudAPI;
+        const server = { calls: [], token: 'session-token', code: '12345678', email: null, vault: null };
+        // Exposed so the test can seed the vault and inspect what was sent upstream.
+        globalThis.__ZENMARK_SERVER = server;
+        export function createApi({ getToken }) {
+          const authed = async () => {
+            if ((await getToken()) !== server.token || !server.email) throw new Error('Not signed in');
+          };
+          return {
+            async startSignIn(email) { server.calls.push(['start', email]); server.email = email; return { ok: true }; },
+            async verifyCode(email, code) {
+              server.calls.push(['verify', email]);
+              if (code !== server.code) throw new Error('That code is not right.');
+              return { email, token: server.token };
+            },
+            async me() { try { await authed(); return { email: server.email }; } catch { return null; } },
+            async logout() { server.calls.push(['logout']); },
+            async getVault() { await authed(); return server.vault; },
+            async putVault(vault) {
+              await authed();
+              server.calls.push(['putVault']);
+              server.vault = { ...vault, version: vault.version + 1 };
+              return { version: server.vault.version };
+            }
+          };
+        }
       `,
       loader: 'js'
     }));
@@ -50,9 +63,18 @@ const stubCloudApi = {
 
 try {
   const bundle = path.join(dir, 'background.mjs');
+  const entry = path.join(dir, 'entry.ts');
+
+  // The worker itself, plus the crypto the test needs to seed a vault the
+  // way the website would have created it.
+  await writeFile(
+    entry,
+    `import ${JSON.stringify(path.resolve('extension/src/background/background.ts'))};\n` +
+      `export { createVaultKeys, encryptVault } from ${JSON.stringify(path.resolve('lib/security.ts'))};\n`
+  );
 
   await build({
-    entryPoints: [path.resolve('extension/src/background/background.ts')],
+    entryPoints: [entry],
     bundle: true,
     format: 'esm',
     platform: 'neutral',
