@@ -41,13 +41,11 @@
 
   "observability": {
     "enabled": true
-  }
+  },
 
-  // Attach after the zone is on Cloudflare and the Worker is verified on its
-  // *.workers.dev URL. See docs/CLOUDFLARE_MIGRATION.md.
-  //
-  // "routes": [
-  //   { "pattern": "zenmark.one", "custom_domain": true },
-  //   { "pattern": "www.zenmark.one", "custom_domain": true }
-  // ]
+  // www.zenmark.one is answered by the Worker with a 301 to the apex.
+  "routes": [
+    { "pattern": "zenmark.one", "custom_domain": true },
+    { "pattern": "www.zenmark.one", "custom_domain": true }
+  ]
 }
