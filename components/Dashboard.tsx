@@ -48,6 +48,9 @@ interface DashboardProps {
   folders: Folder[];
   setFolders: React.Dispatch<React.SetStateAction<Folder[]>>;
   isSyncing?: boolean;
+  /** A page shared to the installed app (Web Share Target), waiting to be saved. */
+  share?: { title: string; url: string } | null;
+  onShareHandled?: () => void;
 }
 
 /**
@@ -165,7 +168,8 @@ const DeleteAccount: React.FC<{ email: string; onDelete: (email: string) => Prom
 };
 
 const Dashboard: React.FC<DashboardProps> = ({ 
-  user, onLogout, onLock, onChangePassphrase, onDeleteAccount, bookmarks, setBookmarks, folders, setFolders, isSyncing
+  user, onLogout, onLock, onChangePassphrase, onDeleteAccount, bookmarks, setBookmarks, folders, setFolders, isSyncing,
+  share, onShareHandled
 }) => {
   const [activeFolderId, setActiveFolderId] = useState<string>('root');
   const [searchQuery, setSearchQuery] = useState('');
@@ -185,6 +189,17 @@ const Dashboard: React.FC<DashboardProps> = ({
   const [newBmkTitle, setNewBmkTitle] = useState('');
   const [newBmkUrl, setNewBmkUrl] = useState('');
   const [newBmkFolder, setNewBmkFolder] = useState<string>('root');
+
+  // Open "Add bookmark" prefilled with a page shared from another app.
+  useEffect(() => {
+    if (!share) return;
+    setNewBmkTitle(share.title);
+    setNewBmkUrl(share.url);
+    setNewBmkFolder('root');
+    setDashboardView('vault');
+    setShowAddModal(true);
+    onShareHandled?.();
+  }, [share, onShareHandled]);
 
   // Edit State
   const [editingItem, setEditingItem] = useState<{ type: 'folder' | 'bookmark', id: string } | null>(null);

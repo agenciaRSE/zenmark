@@ -7,15 +7,43 @@ import Unlock from './components/Unlock';
 import Dashboard from './components/Dashboard';
 import LegalModals from './components/LegalModals';
 import { createApi } from './lib/api';
+import { withOfflineCache } from './lib/offline-cache';
 import type { VaultSession } from './lib/vault-session';
 import type { VaultData } from './lib/vault-sync';
 
 type View = 'booting' | 'landing' | 'signin' | 'verifying' | 'unlock' | 'dashboard';
 
 const SAVE_DEBOUNCE_MS = 800;
+const SHARE_KEY = 'zm_share';
+
+type Shared = { title: string; url: string };
+
+/**
+ * The installed app receives shares at /share?title=&text=&url= (see
+ * public/manifest.webmanifest). Android apps often put the link in `text`.
+ * The share survives the sign-in and unlock steps in sessionStorage.
+ */
+function takeShareFromUrl(): Shared | null {
+  if (window.location.pathname === '/share') {
+    const params = new URLSearchParams(window.location.search);
+    const text = params.get('text') || '';
+    const url = params.get('url') || text.match(/https?:\/\/\S+/)?.[0] || '';
+    history.replaceState(null, '', '/');
+    if (url) {
+      const title = (params.get('title') || text.replace(url, '').trim() || new URL(url).hostname).slice(0, 300);
+      sessionStorage.setItem(SHARE_KEY, JSON.stringify({ title, url }));
+    }
+  }
+  try {
+    return JSON.parse(sessionStorage.getItem(SHARE_KEY) || 'null');
+  } catch {
+    return null;
+  }
+}
 
 const App: React.FC = () => {
-  const api = useMemo(() => createApi(), []);
+  const api = useMemo(() => withOfflineCache(createApi()), []);
+  const [share, setShare] = useState<Shared | null>(takeShareFromUrl);
   const [view, setView] = useState<View>('booting');
   const [email, setEmail] = useState('');
   const [hasVault, setHasVault] = useState(false);
@@ -77,7 +105,16 @@ const App: React.FC = () => {
     session.current = unlocked;
     applyVault(data);
     setView('dashboard');
+    if (api.offline()) notify('error', 'You are offline. This is the copy saved on this device. Edits are saved when you are back online, as long as ZenMark stays open.');
   };
+
+  // Back online: retry any edit that could not be saved.
+  const [retryTick, setRetryTick] = useState(0);
+  useEffect(() => {
+    const onOnline = () => setRetryTick(t => t + 1);
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, []);
 
   // Debounced, serialised saves. The session merges with other devices on conflict.
   useEffect(() => {
@@ -97,14 +134,14 @@ const App: React.FC = () => {
           // Another device changed the vault meanwhile: show the merged result.
           if (storedJson !== JSON.stringify(current)) applyVault(stored);
         } catch (err: any) {
-          notify('error', `Not saved: ${err.message} Your changes stay on this page and are retried on the next edit.`);
+          notify('error', `Not saved: ${err.message} Keep ZenMark open: your changes are saved when you are back online.`);
         } finally {
           setIsSyncing(false);
         }
       });
     }, SAVE_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [bookmarks, folders, view]);
+  }, [bookmarks, folders, view, retryTick]);
 
   // Warn before closing the tab with unsaved edits.
   useEffect(() => {
@@ -114,6 +151,11 @@ const App: React.FC = () => {
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [bookmarks, folders, view]);
+
+  const handleShareHandled = useCallback(() => {
+    sessionStorage.removeItem(SHARE_KEY);
+    setShare(null);
+  }, []);
 
   const clearVault = () => {
     session.current = null;
@@ -176,6 +218,8 @@ const App: React.FC = () => {
           folders={folders}
           setFolders={setFolders}
           isSyncing={isSyncing}
+          share={share}
+          onShareHandled={handleShareHandled}
         />
       )}
 

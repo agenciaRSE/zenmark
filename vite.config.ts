@@ -1,4 +1,6 @@
 import path from 'path';
+import fs from 'fs';
+import crypto from 'crypto';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -39,6 +41,28 @@ function cspMetaTag(): Plugin {
   };
 }
 
+/**
+ * Emits /sw.js from pwa/sw.js with the list of built files to precache, so
+ * the app opens offline. The version is a hash of that list: a new build
+ * installs a new worker and drops the old cache.
+ */
+function serviceWorker(): Plugin {
+  return {
+    name: 'zenmark-sw',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const files = Object.keys(bundle).filter(f => f.startsWith('assets/')).map(f => `/${f}`).sort();
+      const icons = ['/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon.svg'];
+      const precache = [...files, ...icons];
+      const version = crypto.createHash('sha256').update(precache.join(',')).digest('hex').slice(0, 12);
+      const source = fs.readFileSync(path.resolve(__dirname, 'pwa/sw.js'), 'utf8')
+        .replace('__VERSION__', version)
+        .replace('__PRECACHE__', JSON.stringify(precache));
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+    }
+  };
+}
+
 export default defineConfig(() => {
   return {
     server: {
@@ -47,7 +71,7 @@ export default defineConfig(() => {
       // The API lives in the Worker: run `npm run cf:dev` alongside for /api.
       proxy: { '/api': 'http://127.0.0.1:8787' }
     },
-    plugins: [react(), tailwindcss(), cspMetaTag()],
+    plugins: [react(), tailwindcss(), cspMetaTag(), serviceWorker()],
     build: {
       outDir: 'dist',
       sourcemap: false

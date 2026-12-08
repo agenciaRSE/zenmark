@@ -14,3 +14,11 @@ root.render(
     <App />
   </React.StrictMode>
 );
+
+// Offline support and the share target. Production only: in dev the worker
+// would cache Vite's modules.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  });
+}
