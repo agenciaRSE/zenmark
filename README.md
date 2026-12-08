@@ -14,6 +14,15 @@ is encrypted on the device with a passphrase the server never sees.
 - Cloudflare Email Service: passwordless sign-in links and codes
 - Browser extension (Manifest V3) for Chromium browsers
 
+## Layout
+
+- `site/` is the public site: `site/pages/*.mjs` (one module per page or
+  cluster), `site/lib.mjs` (layout, schema helpers), `site/site.css`. Built to
+  static HTML by `scripts/build-site.mjs`, which also writes `sitemap.xml` and
+  `robots.txt`. No JavaScript on public pages.
+- The React app is `app.html` + `App.tsx`, served at `/app`, `/signin` (the
+  link in sign-in emails) and `/share` (share target).
+
 ## Run locally
 
 Node.js 20+.
