@@ -44,9 +44,11 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
-    // One canonical host: sign-in links and cookies are minted for APP_ORIGIN.
-    if (url.hostname === 'www.zenmark.one') {
+    // One canonical origin, https://zenmark.one: sign-in links and cookies are
+    // minted for APP_ORIGIN, and search engines should see one URL per page.
+    if (url.hostname.endsWith('zenmark.one') && (url.hostname !== 'zenmark.one' || url.protocol === 'http:')) {
       url.hostname = 'zenmark.one';
+      url.protocol = 'https:';
       return Response.redirect(url.toString(), 301);
     }
 
@@ -60,10 +62,19 @@ export default {
 
     // The app shell answers its own routes; everything else is the static site.
     if (APP_ROUTE.test(url.pathname)) {
-      const shell = await env.ASSETS.fetch(new Request(new URL('/app', url), request));
-      return withSecurityHeaders(shell, cacheControlFor('/app'));
+      const shell = withSecurityHeaders(await env.ASSETS.fetch(new Request(new URL('/app', url), request)), cacheControlFor('/app'));
+      // The app is private to each account: crawlable, so this header is seen, but never indexed.
+      shell.headers.set('X-Robots-Tag', 'noindex, nofollow');
+      return shell;
     }
 
-    return withSecurityHeaders(await env.ASSETS.fetch(request), cacheControlFor(url.pathname));
+    const page = await env.ASSETS.fetch(request);
+    // The asset server answers /page/ and /index.html with a temporary 307; the
+    // move is permanent, so say so and let search engines merge the URLs.
+    if (page.status === 307) {
+      const location = page.headers.get('Location');
+      if (location) return withSecurityHeaders(new Response(null, { status: 301, headers: { Location: location } }));
+    }
+    return withSecurityHeaders(page, cacheControlFor(url.pathname));
   }
 } satisfies ExportedHandler<Env>;

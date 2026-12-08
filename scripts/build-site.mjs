@@ -71,7 +71,8 @@ fs.writeFileSync(
 );
 fs.writeFileSync(
   path.join(dist, 'robots.txt'),
-  `User-agent: *\nDisallow: /app\nDisallow: /signin\nDisallow: /share\nDisallow: /api/\n\nSitemap: ${ORIGIN}/sitemap.xml\n`
+  // The app routes stay crawlable so search engines can read their noindex header.
+  `User-agent: *\nDisallow: /api/\n\nSitemap: ${ORIGIN}/sitemap.xml\n`
 );
 
 console.log(`site: ${pages.length} pages, ${indexable.length} in sitemap`);

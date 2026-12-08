@@ -28,7 +28,13 @@ const privacy = legal(
   'Privacy policy',
   `
 <p>ZenMark is built so that we can&rsquo;t read your bookmarks. This page lists the little we do handle, why, and for how long.</p>
-<p class="callout"><strong>Operator details:</strong> the legal name and contact address of the operator will be published on this page before the public launch.</p>
+<h2 id="operator">Who is responsible for your data</h2>
+<p>The data controller is <strong>Diego Meijide Garcia</strong>, a self-employed professional trading as AGENCIA RSE.</p>
+<ul>
+<li>Tax ID (NIF): 47381046B &middot; EU VAT number: ES47381046B</li>
+<li>Address: Plaza Agramar 3, 15172 Oleiros (A Coru&ntilde;a), Spain</li>
+<li>Email: <a href="mailto:legal@openvault.pro">legal@openvault.pro</a></li>
+</ul>
 
 <h2 id="collect">What we collect</h2>
 <ul>
@@ -56,7 +62,7 @@ const privacy = legal(
 <p>Account data and the encrypted vault stay until you delete your account. Sign-in links and codes expire after 15 minutes; sessions after 90 days.</p>
 
 <h2 id="rights">Your rights</h2>
-<p>You can export your bookmarks at any time from Settings, and delete your account from Settings too: the encrypted vault and account records are erased from the database straight away. If you are in the EU or UK, you also have the rights of access, correction, restriction, objection and portability under the GDPR, and the right to complain to your data protection authority.</p>
+<p>You can export your bookmarks at any time from Settings, and delete your account from Settings too: the encrypted vault and account records are erased from the database straight away. If you are in the EU or UK, you also have the rights of access, correction, restriction, objection and portability under the GDPR, and the right to complain to your data protection authority (in Spain, the AEPD). To use any of them, write to the email above.</p>
 
 <h2 id="changes">Changes</h2>
 <p>If this policy changes in a way that matters, we will say so in the app before it applies.</p>
@@ -71,6 +77,14 @@ const terms = legal(
   'Terms of use',
   `
 <p>These terms apply when you create a ZenMark account. They are short because the service is simple.</p>
+
+<h2 id="operator">Who runs ZenMark</h2>
+<p>ZenMark is run by <strong>Diego Meijide Garcia</strong>, a self-employed professional trading as AGENCIA RSE.</p>
+<ul>
+<li>Tax ID (NIF): 47381046B &middot; EU VAT number: ES47381046B</li>
+<li>Address: Plaza Agramar 3, 15172 Oleiros (A Coru&ntilde;a), Spain</li>
+<li>Email: <a href="mailto:legal@openvault.pro">legal@openvault.pro</a></li>
+</ul>
 
 <h2 id="service">The service</h2>
 <p>ZenMark stores an encrypted library of bookmarks that you can open from any browser or phone. It is free. We may change or end features, and we will give at least 30 days&rsquo; notice in the app before closing the service, so you can export your bookmarks.</p>
