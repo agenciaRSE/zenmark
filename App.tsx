@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { X, RefreshCw } from 'lucide-react';
 import type { Bookmark, Folder } from './types';
 import SignIn from './components/SignIn';
 import Unlock from './components/Unlock';
 import Dashboard from './components/Dashboard';
+import { BrandMark, Spinner, Toast } from './components/ui';
 import { createApi } from './lib/api';
 import { withOfflineCache } from './lib/offline-cache';
 import type { VaultSession } from './lib/vault-session';
@@ -189,11 +189,11 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white selection:bg-white selection:text-black">
+    <div className="min-h-dvh bg-canvas text-body">
       {(view === 'booting' || view === 'verifying') && (
-        <div className="min-h-screen flex flex-col items-center justify-center gap-4 text-zinc-400">
-          <RefreshCw size={24} className="animate-spin" />
-          <p>{view === 'verifying' ? 'Signing you in…' : 'Loading…'}</p>
+        <div className="flex min-h-dvh flex-col items-center justify-center gap-5 text-mute" role="status">
+          <BrandMark className="h-10 w-auto" />
+          <p className="flex items-center gap-2 text-sm"><Spinner size={14} /> {view === 'verifying' ? 'Signing you in…' : 'Opening ZenMark…'}</p>
         </div>
       )}
       {view === 'signin' && <SignIn api={api} onSignedIn={afterSignIn} onBack={() => window.location.assign('/')} />}
@@ -219,13 +219,7 @@ const App: React.FC = () => {
 
 
       {notification && (
-        <div
-          role="status"
-          className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-[300] sm:max-w-sm p-4 border rounded-2xl backdrop-blur-xl flex items-start gap-3 ${notification.type === 'error' ? 'bg-red-950/80 border-red-500/30 text-red-200' : 'bg-emerald-950/80 border-emerald-500/30 text-emerald-200'}`}
-        >
-          <span className="text-sm">{notification.message}</span>
-          <button onClick={() => setNotification(null)} aria-label="Dismiss" className="ml-auto p-1 text-zinc-400 hover:text-white"><X size={16} /></button>
-        </div>
+        <Toast tone={notification.type === 'error' ? 'error' : 'info'} message={notification.message} onDismiss={() => setNotification(null)} />
       )}
     </div>
   );

@@ -48,12 +48,14 @@ export default {
   ],
   scripts: [press.script],
   body: `
-<section class="hero"><div class="wrap">
+<section class="hero"><div class="wrap hero-split">
+<div class="hero-copy">
 <p class="eyebrow">Encrypted bookmark manager</p>
 <h1>Your bookmarks on every browser. <em>Readable only by you.</em></h1>
 <p class="lead">ZenMark keeps one library of bookmarks that opens in any browser and on any phone, including the ones that can&rsquo;t run extensions. It is encrypted on your device before it leaves, so our server holds ciphertext and nothing else.</p>
 <div class="hero-actions">${cta()}${cta('How the encryption works', '/security', 'ghost')}</div>
 <p class="hero-note">Free. No password to sign in: we email you a link.</p>
+</div>
 ${ledger}
 </div></section>
 
@@ -72,7 +74,7 @@ ${ledger}
 </div></section>
 
 <section class="section"><div class="wrap">
-<div class="section-head"><p class="eyebrow">How it works</p><h2>Set it up once. Then <em>forget</em> about it.</h2></div>
+<div class="section-head"><h2>Set it up once. Then <em>forget</em> about it.</h2></div>
 <ol class="steps">
 <li><h3>Bring your bookmarks</h3><p>The extension for Chrome, Brave and Edge imports every folder in one click. From Firefox or Safari, export one HTML file and drop it in.</p></li>
 <li><h3>Choose a passphrase</h3><p>It turns into your encryption key on your device, through 600,000 rounds of PBKDF2. You also get a recovery key, shown once.</p></li>
@@ -81,7 +83,7 @@ ${ledger}
 </div></section>
 
 <section class="section"><div class="wrap">
-<div class="section-head"><p class="eyebrow">What you get</p><h2>Small on purpose. <em>Solid</em> where it counts.</h2></div>
+<div class="section-head"><h2>Small on purpose. <em>Solid</em> where it counts.</h2></div>
 <div class="grid">
 <div><span class="tag">Phone</span><h3>Share to ZenMark</h3><p>On Android, install it and it shows up in the share menu. Send a link from YouTube, Reddit or any app and it lands in your library.</p></div>
 <div><span class="tag">Offline</span><h3>Opens without signal</h3><p>The last encrypted copy stays on the device, so you can unlock and browse your bookmarks on a plane.</p></div>
@@ -93,12 +95,12 @@ ${ledger}
 </div></section>
 
 <section class="section"><div class="wrap">
-<div class="section-head"><p class="eyebrow">Every device</p><h2>Wherever a web page opens, <em>your bookmarks</em> open.</h2><p>No app store needed. Each page explains how to set it up on that device and what works there.</p></div>
+<div class="section-head"><h2>Wherever a web page opens, <em>your bookmarks</em> open.</h2><p>No app store needed. Each page explains how to set it up on that device and what works there.</p></div>
 ${cards(APPS, 'Set up')}
 </div></section>
 
 <section class="section"><div class="wrap">
-<div class="section-head"><p class="eyebrow">Straight answers</p><h2>What ZenMark <em>doesn&rsquo;t</em> do</h2><p>Knowing the limits before you import 2,000 bookmarks saves everyone time.</p></div>
+<div class="section-head"><h2>What ZenMark <em>doesn&rsquo;t</em> do</h2><p>Knowing the limits before you import 2,000 bookmarks saves everyone time.</p></div>
 <ul class="nope">
 <li><strong>It doesn&rsquo;t write into your browser&rsquo;s bookmark bar.</strong>Your library lives in ZenMark. The browsers keep their own bookmarks untouched.</li>
 <li><strong>It can&rsquo;t reset your vault.</strong>Lose the passphrase and the recovery key, and the vault stays locked for good. We have no back door.</li>
@@ -113,7 +115,7 @@ ${questions.html}
 </div></section>
 
 <section class="section"><div class="wrap">
-<div class="section-head"><p class="eyebrow">Guides</p><h2>Bookmark problems, <em>solved</em> without us</h2><p>Practical guides that work with or without ZenMark.</p></div>
+<div class="section-head"><h2>Bookmark problems, <em>solved</em> without us</h2><p>Practical guides that work with or without ZenMark.</p></div>
 ${cards(GUIDES)}
 </div></section>
 

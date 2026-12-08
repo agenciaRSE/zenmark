@@ -14,7 +14,6 @@ function appPage({ path, name, title, description, h1, lead, body, questions, re
     body: `
 <section class="page-hero"><div class="wrap">
 ${crumbs(trail)}
-<p class="eyebrow">ZenMark for ${name}</p>
 <h1>${h1}</h1>
 <p class="lead">${lead}</p>
 <div class="hero-actions">${cta('Open ZenMark')}</div>
@@ -36,7 +35,6 @@ const hub = {
   body: `
 <section class="page-hero"><div class="wrap">
 ${crumbs(hubTrail)}
-<p class="eyebrow">Apps</p>
 <h1>One library. <em>Every</em> device you own.</h1>
 <p class="lead">ZenMark is a web app, so there is nothing to download from a store. On phones you add it to the home screen and it behaves like an app: its own icon, full screen, and it opens without signal.</p>
 </div></section>

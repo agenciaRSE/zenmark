@@ -74,7 +74,6 @@ export default {
   body: `
 <section class="page-hero"><div class="wrap">
 ${crumbs(trail)}
-<p class="eyebrow">Security</p>
 <h1>Encrypted bookmarks, <em>for real.</em></h1>
 <p class="lead">End-to-end encryption gets claimed a lot. Here is exactly what ZenMark encrypts, with what, where the keys live and what we can still see.</p>
 </div></section>

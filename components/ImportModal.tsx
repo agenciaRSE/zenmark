@@ -1,22 +1,22 @@
-
 import React, { useState, useMemo } from 'react';
-import { X, UploadCloud, AlertTriangle, Bookmark as BookmarkIcon, Folder as FolderIcon, CheckSquare, Square } from 'lucide-react';
 import { parseNetscapeHTML } from '../lib/security';
 import { Bookmark } from '../types';
+import { ErrorBox, Modal, btn } from './ui';
 
 interface ImportModalProps {
-  isOpen: boolean;
   onClose: () => void;
   onConfirm: (isOverwrite: boolean) => void;
   fileContent: string;
   currentBookmarks: Bookmark[];
 }
 
-const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onConfirm, fileContent, currentBookmarks }) => {
+const n = (count: number) => count.toLocaleString('en');
+
+const ImportModal: React.FC<ImportModalProps> = ({ onClose, onConfirm, fileContent, currentBookmarks }) => {
   const [isOverwrite, setIsOverwrite] = useState(false);
 
   const analysis = useMemo(() => {
-    const empty = { bookmarks: [], folders: [], newBookmarkCount: 0, existingBookmarkCount: 0, error: null as string | null };
+    const empty = { bookmarks: [] as Bookmark[], folders: [] as unknown[], newBookmarkCount: 0, existingBookmarkCount: 0, error: null as string | null };
     if (!fileContent) return empty;
 
     let parsed: ReturnType<typeof parseNetscapeHTML>;
@@ -29,102 +29,59 @@ const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onConfirm, f
     }
 
     const existingUrls = new Set(currentBookmarks.map(b => b.url));
-
     let newBookmarkCount = 0;
     let existingBookmarkCount = 0;
-
     for (const bookmark of parsed.bookmarks) {
-      if (existingUrls.has(bookmark.url)) {
-        existingBookmarkCount++;
-      } else {
-        newBookmarkCount++;
-      }
+      if (existingUrls.has(bookmark.url)) existingBookmarkCount++;
+      else newBookmarkCount++;
     }
-
-    return {
-      bookmarks: parsed.bookmarks,
-      folders: parsed.folders,
-      newBookmarkCount,
-      existingBookmarkCount,
-      error: null as string | null,
-    };
+    return { bookmarks: parsed.bookmarks, folders: parsed.folders, newBookmarkCount, existingBookmarkCount, error: null as string | null };
   }, [fileContent, currentBookmarks]);
 
-  const handleConfirm = () => {
-    onConfirm(isOverwrite);
-  };
-
-  if (!isOpen) return null;
+  const option = (checked: boolean, danger = false) =>
+    `flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${
+      checked ? (danger ? 'border-danger/50 bg-danger/[0.06]' : 'border-jade/40 bg-jade/[0.05]') : 'border-line-strong hover:border-ink/40'
+    }`;
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center px-4">
-      <div className="absolute inset-0 bg-black/95 backdrop-blur-3xl" onClick={onClose} />
-      <div className="relative w-full max-w-lg p-10 rounded-[3.5rem] border-gradient bg-zinc-950/50 shadow-2xl animate-in zoom-in-95 duration-300">
-        <button onClick={onClose} className="absolute top-6 right-6 p-2 text-zinc-600 hover:text-white transition-colors rounded-full"><X size={20}/></button>
+    <Modal title="Import bookmarks" description="Check what is in the file before it goes into your vault." onClose={onClose}>
+      {analysis.error && <ErrorBox message={analysis.error} />}
 
-        <div className="flex justify-center mb-6">
-            <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-white shimmer">
-                <UploadCloud size={32} />
-            </div>
-        </div>
+      {!analysis.error && (
+        <dl className="mb-6 grid grid-cols-3 divide-x divide-line rounded-xl border border-line bg-canvas text-center">
+          <div className="p-3"><dt className="text-xs text-faint">In the file</dt><dd className="mt-1 font-serif text-3xl tabular-nums text-ink">{n(analysis.bookmarks.length)}</dd></div>
+          <div className="p-3"><dt className="text-xs text-faint">New</dt><dd className="mt-1 font-serif text-3xl tabular-nums text-jade">{n(analysis.newBookmarkCount)}</dd></div>
+          <div className="p-3"><dt className="text-xs text-faint">Folders</dt><dd className="mt-1 font-serif text-3xl tabular-nums text-ink">{n(analysis.folders.length)}</dd></div>
+        </dl>
+      )}
 
-        <h2 className="text-3xl font-black mb-2 text-white tracking-tighter text-center">Import Bookmarks</h2>
-        <p className="text-zinc-500 text-center mb-8">Review the contents of the file before importing.</p>
-        
-        {analysis.error && (
-          <div className="mb-6 flex items-start gap-3 p-5 rounded-2xl bg-red-500/[0.03] border border-red-500/20 text-red-400 text-[13px]" role="alert">
-            <AlertTriangle size={18} className="shrink-0 mt-0.5" />
-            <span className="leading-tight font-medium">{analysis.error}</span>
-          </div>
-        )}
+      <fieldset className="space-y-2" disabled={Boolean(analysis.error)}>
+        <legend className="mb-2 text-sm font-medium text-ink">How to import</legend>
+        <label className={option(!isOverwrite)}>
+          <input type="radio" name="import-mode" checked={!isOverwrite} onChange={() => setIsOverwrite(false)} className="mt-0.5 size-4 shrink-0 accent-[#8fdcb8]" />
+          <span>
+            <span className="block text-sm font-medium text-ink">Add the new ones</span>
+            <span className="block text-sm text-mute">
+              Keeps everything you have. {analysis.existingBookmarkCount > 0 ? `${n(analysis.existingBookmarkCount)} already in your vault will be skipped.` : 'Nothing in the file is a duplicate.'}
+            </span>
+          </span>
+        </label>
+        <label className={option(isOverwrite, true)}>
+          <input type="radio" name="import-mode" checked={isOverwrite} onChange={() => setIsOverwrite(true)} className="mt-0.5 size-4 shrink-0 accent-[#f2a7a0]" />
+          <span>
+            <span className={`block text-sm font-medium ${isOverwrite ? 'text-danger' : 'text-ink'}`}>Replace my whole vault</span>
+            <span className="block text-sm text-mute">Deletes every bookmark and folder you have now, then imports the file.</span>
+          </span>
+        </label>
+      </fieldset>
 
-        <div className="bg-black/40 border border-white/5 rounded-2xl p-6 mb-6 space-y-4">
-            <div className="flex justify-between items-center text-sm">
-                <span className="flex items-center gap-2 text-zinc-400"><BookmarkIcon size={14}/> Total Bookmarks in File</span>
-                <span className="font-bold text-white">{analysis.bookmarks.length}</span>
-            </div>
-            <div className="flex justify-between items-center text-sm">
-                <span className="flex items-center gap-2 text-zinc-400"><FolderIcon size={14}/> Total Folders in File</span>
-                <span className="font-bold text-white">{analysis.folders.length}</span>
-            </div>
-            <div className="pt-4 border-t border-white/5">
-                <div className="flex justify-between items-center text-sm text-emerald-400">
-                    <span className="font-bold">New Bookmarks to Add</span>
-                    <span className="font-bold">{analysis.newBookmarkCount}</span>
-                </div>
-                 <p className="text-xs text-zinc-500 mt-1">These bookmarks don't exist in your vault and will be added.</p>
-            </div>
-        </div>
-        
-        <div className={`p-4 rounded-xl border transition-all cursor-pointer ${isOverwrite ? 'bg-red-500/10 border-red-500/20' : 'bg-white/5 border-white/10'}`} onClick={() => setIsOverwrite(!isOverwrite)}>
-            <label className="flex items-start gap-3">
-                {isOverwrite ? <CheckSquare size={18} className="text-red-300 shrink-0 mt-0.5"/> : <Square size={18} className="text-zinc-500 shrink-0 mt-0.5"/>}
-                <div className="text-left">
-                    <span className={`font-bold text-sm ${isOverwrite ? 'text-red-300' : 'text-white'}`}>Replace entire vault</span>
-                    <p className={`text-xs ${isOverwrite ? 'text-red-400/70' : 'text-zinc-500'}`}>
-                        Warning: This will permanently delete all existing bookmarks and folders in your vault before importing.
-                    </p>
-                </div>
-            </label>
-        </div>
-
-        <div className="mt-8 flex flex-col gap-3">
-            <button
-                onClick={handleConfirm}
-                disabled={Boolean(analysis.error)}
-                className="w-full py-4 bg-white text-black font-black rounded-2xl text-[10px] uppercase tracking-widest hover:bg-zinc-200 transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-                {isOverwrite ? 'Overwrite and Import' : `Merge ${analysis.newBookmarkCount} New Bookmarks`}
-            </button>
-            <button 
-                onClick={onClose}
-                className="w-full py-3 text-zinc-500 font-bold rounded-2xl text-xs uppercase tracking-widest hover:text-white transition-colors"
-            >
-                Cancel
-            </button>
-        </div>
+      <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button onClick={onClose} className={btn.quiet}>Cancel</button>
+        <button onClick={() => onConfirm(isOverwrite)} disabled={Boolean(analysis.error)} className={isOverwrite ? btn.danger : btn.primary}>
+          {isOverwrite ? `Replace with ${n(analysis.bookmarks.length)} bookmarks` : `Add ${n(analysis.newBookmarkCount)} bookmarks`}
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 };
 

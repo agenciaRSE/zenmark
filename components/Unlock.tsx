@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { KeyRound, LockKeyhole, RefreshCw, Copy, Download, Check, LogOut } from 'lucide-react';
+import { Copy, Download, Check, LogOut } from 'lucide-react';
 import type { Api } from '../lib/api';
 import { DecryptionError } from '../lib/security';
 import { VaultSession } from '../lib/vault-session';
 import type { VaultData } from '../lib/vault-sync';
-import { fieldClass, primaryButtonClass, cardClass, ErrorBox } from './SignIn';
+import { AuthShell, AuthTitle, ErrorBox, Field, Spinner, btn } from './ui';
 
 interface UnlockProps {
   api: Api;
@@ -46,12 +46,9 @@ const Unlock: React.FC<UnlockProps> = ({ api, email, hasVault, onUnlocked, onSig
     }
   };
 
-  const passphraseProblem =
-    passphrase.length < MIN_PASSPHRASE
-      ? `Use at least ${MIN_PASSPHRASE} characters. A short sentence works well.`
-      : confirm && confirm !== passphrase
-        ? 'The two passphrases do not match.'
-        : '';
+  const tooShort = passphrase.length > 0 && passphrase.length < MIN_PASSPHRASE;
+  const mismatch = confirm.length > 0 && confirm !== passphrase;
+  const passphraseOk = passphrase.length >= MIN_PASSPHRASE && confirm === passphrase;
 
   const downloadRecoveryKey = () => {
     const text = `ZenMark recovery key for ${email}\n\n${recoveryKey}\n\nKeep it somewhere safe. It is the only way back into your vault if you forget your passphrase.\n`;
@@ -63,28 +60,19 @@ const Unlock: React.FC<UnlockProps> = ({ api, email, hasVault, onUnlocked, onSig
     URL.revokeObjectURL(url);
   };
 
-  const header = (icon: React.ReactNode, title: string, subtitle: React.ReactNode) => (
-    <>
-      <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mx-auto mb-6">{icon}</div>
-      <h1 className="text-2xl sm:text-3xl font-bold mb-2 text-center text-white tracking-tight">{title}</h1>
-      <p className="text-zinc-400 mb-8 text-center">{subtitle}</p>
-      {error && <ErrorBox message={error} />}
-    </>
-  );
-
   const newPassphraseFields = (
     <>
-      <div>
-        <label htmlFor="pass" className="block text-sm font-semibold text-zinc-300 mb-2">Vault passphrase</label>
-        <input id="pass" type="password" required autoFocus autoComplete="new-password" value={passphrase}
-          onChange={e => setPassphrase(e.target.value)} className={fieldClass} />
-      </div>
-      <div>
-        <label htmlFor="confirm" className="block text-sm font-semibold text-zinc-300 mb-2">Repeat it</label>
-        <input id="confirm" type="password" required autoComplete="new-password" value={confirm}
-          onChange={e => setConfirm(e.target.value)} className={fieldClass} />
-        {passphrase && passphraseProblem && <p className="text-sm text-amber-300/90 mt-2">{passphraseProblem}</p>}
-      </div>
+      <Field
+        label="Vault passphrase" type="password" required autoFocus autoComplete="new-password"
+        value={passphrase} onChange={e => setPassphrase(e.target.value)}
+        hint={tooShort ? `${MIN_PASSPHRASE - passphrase.length} more characters. A short sentence works well.` : `At least ${MIN_PASSPHRASE} characters. A short sentence works well.`}
+        hintTone={tooShort ? 'warn' : 'mute'}
+      />
+      <Field
+        label="Repeat it" type="password" required autoComplete="new-password"
+        value={confirm} onChange={e => setConfirm(e.target.value)}
+        hint={mismatch ? 'The two passphrases do not match yet.' : undefined} hintTone="warn"
+      />
     </>
   );
 
@@ -94,11 +82,12 @@ const Unlock: React.FC<UnlockProps> = ({ api, email, hasVault, onUnlocked, onSig
     const recovering = mode === 'recover';
     body = (
       <>
-        {header(
-          <LockKeyhole size={26} className="text-white" />,
-          recovering ? 'Use your recovery key' : 'Unlock your vault',
-          recovering ? 'The 32-character key you saved when you created the vault.' : <>Signed in as <span className="text-white break-all">{email}</span></>
-        )}
+        <AuthTitle title={recovering ? 'Use your recovery key' : 'Unlock your vault'}>
+          {recovering
+            ? 'The 32-character key you saved when you created the vault. Dashes and spaces are optional.'
+            : <>Signed in as <span className="break-all text-ink">{email}</span>. Your passphrase decrypts the vault on this device.</>}
+        </AuthTitle>
+        {error && <ErrorBox message={error} />}
         <form
           className="space-y-4"
           onSubmit={e => {
@@ -117,23 +106,19 @@ const Unlock: React.FC<UnlockProps> = ({ api, email, hasVault, onUnlocked, onSig
           }}
         >
           {recovering ? (
-            <input aria-label="Recovery key" required autoFocus autoComplete="off" spellCheck={false}
+            <Field label="Recovery key" required autoFocus autoComplete="off" spellCheck={false}
               value={recoveryInput} onChange={e => setRecoveryInput(e.target.value)}
-              className={`${fieldClass} font-mono uppercase`} placeholder="ABCD-EFGH-…" />
+              className="font-mono uppercase tracking-wider" placeholder="ABCD-EFGH-…" />
           ) : (
-            <>
-              <label htmlFor="pass" className="block text-sm font-semibold text-zinc-300">Vault passphrase</label>
-              <input id="pass" type="password" required autoFocus autoComplete="current-password"
-                value={passphrase} onChange={e => setPassphrase(e.target.value)} className={fieldClass} />
-            </>
+            <Field label="Vault passphrase" type="password" required autoFocus autoComplete="current-password"
+              value={passphrase} onChange={e => setPassphrase(e.target.value)} />
           )}
-          <button type="submit" disabled={loading} className={primaryButtonClass}>
-            {loading && <RefreshCw size={16} className="animate-spin" />}
+          <button type="submit" disabled={loading} className={`${btn.primary} w-full`}>
+            {loading && <Spinner />}
             {loading ? 'Decrypting…' : 'Unlock'}
           </button>
         </form>
-        <button onClick={() => { setMode(recovering ? 'unlock' : 'recover'); setError(''); }}
-          className="w-full mt-4 py-3 text-sm text-zinc-400 hover:text-white transition-colors">
+        <button onClick={() => { setMode(recovering ? 'unlock' : 'recover'); setError(''); }} className={`${btn.quiet} -ml-4 mt-4`}>
           {recovering ? 'I remember my passphrase' : 'Forgot your passphrase?'}
         </button>
       </>
@@ -141,19 +126,20 @@ const Unlock: React.FC<UnlockProps> = ({ api, email, hasVault, onUnlocked, onSig
   } else if (mode === 'newPassphrase') {
     body = (
       <>
-        {header(<KeyRound size={26} className="text-white" />, 'Choose a new passphrase', 'Your vault is open. Set a passphrase you will remember.')}
+        <AuthTitle title="Choose a new passphrase">Your vault is open. Pick a passphrase you will remember; your recovery key keeps working.</AuthTitle>
+        {error && <ErrorBox message={error} />}
         <form className="space-y-4" onSubmit={e => {
           e.preventDefault();
-          if (passphraseProblem || confirm !== passphrase || !pending) return;
+          if (!passphraseOk || !pending) return;
           run(async () => {
             const data = await pending.session.changePassphrase(passphrase, pending.data);
             onUnlocked(pending.session, data);
           });
         }}>
           {newPassphraseFields}
-          <button type="submit" disabled={loading || Boolean(passphraseProblem) || confirm !== passphrase} className={primaryButtonClass}>
-            {loading && <RefreshCw size={16} className="animate-spin" />}
-            Save and open vault
+          <button type="submit" disabled={loading || !passphraseOk} className={`${btn.primary} w-full`}>
+            {loading && <Spinner />}
+            {loading ? 'Saving…' : 'Save and open vault'}
           </button>
         </form>
       </>
@@ -161,14 +147,13 @@ const Unlock: React.FC<UnlockProps> = ({ api, email, hasVault, onUnlocked, onSig
   } else if (mode === 'create') {
     body = (
       <>
-        {header(
-          <KeyRound size={26} className="text-white" />,
-          'Create your vault',
-          'Your bookmarks are encrypted on this device with a passphrase only you know. We cannot see it or reset it.'
-        )}
+        <AuthTitle title="Create your vault">
+          Your bookmarks are encrypted on this device with a passphrase only you know. We can’t see it and we can’t reset it.
+        </AuthTitle>
+        {error && <ErrorBox message={error} />}
         <form className="space-y-4" onSubmit={e => {
           e.preventDefault();
-          if (passphraseProblem || confirm !== passphrase) return;
+          if (!passphraseOk) return;
           run(async () => {
             const result = await VaultSession.create(api, passphrase);
             setPending({ session: result.session, data: result.data });
@@ -177,8 +162,8 @@ const Unlock: React.FC<UnlockProps> = ({ api, email, hasVault, onUnlocked, onSig
           });
         }}>
           {newPassphraseFields}
-          <button type="submit" disabled={loading || Boolean(passphraseProblem) || confirm !== passphrase} className={primaryButtonClass}>
-            {loading && <RefreshCw size={16} className="animate-spin" />}
+          <button type="submit" disabled={loading || !passphraseOk} className={`${btn.primary} w-full`}>
+            {loading && <Spinner />}
             {loading ? 'Creating…' : 'Create vault'}
           </button>
         </form>
@@ -187,31 +172,26 @@ const Unlock: React.FC<UnlockProps> = ({ api, email, hasVault, onUnlocked, onSig
   } else {
     body = (
       <>
-        {header(
-          <KeyRound size={26} className="text-white" />,
-          'Save your recovery key',
-          'If you forget your passphrase, this key is the only way back in. We do not keep a copy.'
-        )}
-        <div className="p-5 rounded-2xl bg-white/[0.04] border border-white/10 font-mono text-lg text-center text-white tracking-wider break-all select-all mb-4">
+        <AuthTitle title="Save your recovery key">If you forget your passphrase, this key is the only way back in. We don’t keep a copy.</AuthTitle>
+        <div className="mb-3 select-all rounded-xl border border-jade/25 bg-jade/[0.05] px-4 py-5 text-center font-mono text-[15px] leading-relaxed tracking-wide text-ink text-balance sm:text-base">
           {recoveryKey}
         </div>
-        <div className="grid grid-cols-2 gap-3 mb-6">
+        <div className="mb-6 grid grid-cols-2 gap-3">
           <button
             onClick={async () => { await navigator.clipboard.writeText(recoveryKey); setCopied(true); }}
-            className="py-3 rounded-2xl border border-white/10 text-sm font-semibold text-zinc-200 hover:bg-white/5 flex items-center justify-center gap-2"
+            className={btn.ghost}
           >
-            {copied ? <Check size={16} /> : <Copy size={16} />} {copied ? 'Copied' : 'Copy'}
+            {copied ? <Check size={16} className="text-jade" aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />} {copied ? 'Copied' : 'Copy'}
           </button>
-          <button onClick={downloadRecoveryKey}
-            className="py-3 rounded-2xl border border-white/10 text-sm font-semibold text-zinc-200 hover:bg-white/5 flex items-center justify-center gap-2">
-            <Download size={16} /> Download
+          <button onClick={downloadRecoveryKey} className={btn.ghost}>
+            <Download size={16} aria-hidden="true" /> Download
           </button>
         </div>
-        <label className="flex items-start gap-3 p-4 rounded-2xl border border-white/10 cursor-pointer mb-6">
-          <input type="checkbox" checked={saved} onChange={e => setSaved(e.target.checked)} className="mt-1 w-5 h-5 accent-white" />
-          <span className="text-sm text-zinc-300">I saved my recovery key somewhere safe (a password manager, or printed).</span>
+        <label className="mb-6 flex cursor-pointer items-start gap-3 rounded-xl border border-line-strong p-4 transition-colors hover:border-ink/40">
+          <input type="checkbox" checked={saved} onChange={e => setSaved(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#8fdcb8]" />
+          <span className="text-sm text-body">I saved my recovery key somewhere safe: a password manager, or on paper.</span>
         </label>
-        <button disabled={!saved || !pending} onClick={() => pending && onUnlocked(pending.session, pending.data)} className={primaryButtonClass}>
+        <button disabled={!saved || !pending} onClick={() => pending && onUnlocked(pending.session, pending.data)} className={`${btn.primary} w-full`}>
           Open my vault
         </button>
       </>
@@ -219,14 +199,13 @@ const Unlock: React.FC<UnlockProps> = ({ api, email, hasVault, onUnlocked, onSig
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-black px-4 py-16 bg-grid">
-      {mode !== 'showRecovery' && (
-        <button onClick={onSignOut} className="absolute top-6 right-4 sm:right-8 flex items-center gap-2 text-zinc-400 hover:text-white transition-colors px-4 py-3">
-          <LogOut size={16} /> <span className="text-sm font-semibold">Sign out</span>
-        </button>
+    <AuthShell
+      action={mode !== 'showRecovery' && (
+        <button onClick={onSignOut} className={btn.quiet}><LogOut size={16} aria-hidden="true" /> Sign out</button>
       )}
-      <div className={cardClass}>{body}</div>
-    </div>
+    >
+      {body}
+    </AuthShell>
   );
 };
 

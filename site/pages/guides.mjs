@@ -30,7 +30,6 @@ function guide({ path, name, title, description, h1, lead, body, questions }) {
     body: `
 <section class="page-hero"><div class="wrap">
 ${crumbs(trail)}
-<p class="eyebrow">Guide</p>
 <h1>${h1}</h1>
 <p class="lead">${lead}</p>
 <p class="meta">Updated 8 December 2026</p>
@@ -52,7 +51,6 @@ const hub = {
   body: `
 <section class="page-hero"><div class="wrap">
 ${crumbs(hubTrail)}
-<p class="eyebrow">Guides</p>
 <h1>Bookmark problems, <em>solved.</em></h1>
 <p class="lead">How to sync, export, move and back up bookmarks in every major browser. They work whether or not you use ZenMark, and we say so when another tool is the better answer.</p>
 </div></section>
