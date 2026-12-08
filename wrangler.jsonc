@@ -1,0 +1,36 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "zenmark",
+  "main": "worker/index.ts",
+  "compatibility_date": "2025-06-01",
+
+  // `run_worker_first` routes every request through worker/index.ts, which is
+  // what lets it attach the security headers to static asset responses.
+  // `single-page-application` makes deep links (/dashboard, etc.) serve
+  // index.html instead of 404ing.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+
+  // Public, non-secret. Used only to build the CSP `connect-src` allowlist.
+  // Anything secret belongs in `wrangler secret put`, never here.
+  "vars": {
+    "SUPABASE_URL": "https://your-project.supabase.co"
+  },
+
+  "observability": {
+    "enabled": true
+  }
+
+  // Custom domains are attached after the first successful deploy. See
+  // docs/CLOUDFLARE_MIGRATION.md — do not enable these until the Worker has
+  // been verified on its *.workers.dev URL.
+  //
+  // "routes": [
+  //   { "pattern": "zenmark.one", "custom_domain": true },
+  //   { "pattern": "www.zenmark.one", "custom_domain": true }
+  // ]
+}

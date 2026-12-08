@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ZenMark Options</title>
+  <script type="module" src="./options.ts"></script>
+</head>
+<body class="bg-black text-white bg-grid min-h-screen p-12">
+
+  <div class="max-w-2xl mx-auto">
+    <div class="flex items-center gap-4 mb-12">
+      <div class="w-12 h-12 rounded-xl bg-white flex items-center justify-center shadow-lg">
+        <span class="text-black font-black text-2xl">Z</span>
+      </div>
+      <div>
+        <h1 class="text-3xl font-black tracking-tighter text-white">ZenMark Options</h1>
+        <p class="text-zinc-500 font-medium">Configure your vault's behavior.</p>
+      </div>
+    </div>
+
+    <div class="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-8">
+      <h2 class="text-xl font-bold text-white mb-2">Synchronization</h2>
+      <p class="text-zinc-400 text-sm mb-6">Configure how ZenMark interacts with your browser's native bookmarks.</p>
+
+      <div class="flex items-center justify-between p-4 rounded-lg bg-black border border-zinc-700">
+        <div>
+          <label for="sync-toggle" class="font-bold text-white">Auto-Sync from Chrome</label>
+          <p class="text-xs text-zinc-500">Automatically add new Chrome bookmarks to your ZenMark vault.</p>
+        </div>
+        <label for="sync-toggle" class="relative inline-flex items-center cursor-pointer">
+          <input type="checkbox" id="sync-toggle" class="sr-only peer">
+          <div class="w-11 h-6 bg-zinc-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+        </label>
+      </div>
+
+      <p class="text-xs text-zinc-600 mt-4">
+        Auto-sync only runs while the vault is unlocked. After a browser restart, open the
+        ZenMark popup and sign in again to resume syncing.
+      </p>
+
+       <div id="status" class="mt-6 text-center text-xs font-bold uppercase tracking-widest text-emerald-500 opacity-0 transition-opacity">
+         Settings Saved
+       </div>
+    </div>
+  </div>
+</body>
+</html>
