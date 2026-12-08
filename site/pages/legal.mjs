@@ -51,6 +51,10 @@ const privacy = legal(
 <li>No favicon services or link previews: nothing in your vault is ever sent to another company.</li>
 </ul>
 
+<h2 id="extension">The browser extension</h2>
+<p>The ZenMark extension for Chrome, Brave and Edge reads this browser&rsquo;s bookmarks only when you ask it to import them, or every 15 minutes if you turn on automatic adding in its settings. It reads the address and title of the open tab only when you press <em>Save page</em>. Everything it reads is encrypted inside the browser before it is sent to zenmark.one, and it talks to no other server.</p>
+<p>It stores a sign-in token in the browser&rsquo;s extension storage. The unlocked vault key is kept in the browser&rsquo;s memory only and is wiped when the browser closes. Your passphrase is never stored. The extension does not read the pages you visit, your history or anything else.</p>
+
 <h2 id="storage">Where data is stored</h2>
 <p>ZenMark runs on Cloudflare: the app and API on Cloudflare Workers, the database on Cloudflare D1 in Western Europe, and sign-in emails through Cloudflare Email Service. Cloudflare processes this data on our behalf and only ever sees the encrypted vault.</p>
 

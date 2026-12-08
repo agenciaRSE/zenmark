@@ -46,8 +46,10 @@ export default {
 
     // One canonical origin, https://zenmark.one: sign-in links and cookies are
     // minted for APP_ORIGIN, and search engines should see one URL per page.
-    if (url.hostname.endsWith('zenmark.one') && (url.hostname !== 'zenmark.one' || url.protocol === 'http:')) {
-      url.hostname = 'zenmark.one';
+    // Keyed to APP_ORIGIN, so `wrangler dev` (APP_ORIGIN on localhost) never redirects.
+    const canonical = new URL(env.APP_ORIGIN);
+    if (canonical.protocol === 'https:' && url.hostname.endsWith(canonical.hostname) && (url.hostname !== canonical.hostname || url.protocol === 'http:')) {
+      url.hostname = canonical.hostname;
       url.protocol = 'https:';
       return Response.redirect(url.toString(), 301);
     }

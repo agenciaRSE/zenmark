@@ -15,7 +15,8 @@
     "cf:deploy": "npm run build && wrangler deploy",
     "db:migrate:local": "wrangler d1 migrations apply zenmark --local",
     "db:migrate": "wrangler d1 migrations apply zenmark --remote",
-    "test": "npm run test:security && npm run test:extension"
+    "test": "npm run test:security && npm run test:extension",
+    "package:extension": "npm run build:extension && node scripts/package-extension.mjs"
   },
   "dependencies": {
     "lucide-react": "0.460.0",

@@ -2,46 +2,47 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>ZenMark Options</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ZenMark settings</title>
   <script type="module" src="./options.ts"></script>
 </head>
-<body class="bg-black text-white bg-grid min-h-screen p-12">
+<body class="min-h-dvh bg-canvas text-body">
+  <main class="mx-auto w-full max-w-2xl px-6 py-14">
+    <a href="https://zenmark.one/app" target="_blank" rel="noopener noreferrer" class="mb-10 inline-flex items-center gap-2.5 rounded-lg text-ink">
+      <svg viewBox="19 11 26 42" class="h-7 w-auto" aria-hidden="true"><path d="M21 11h11v33.5L19 53V13a2 2 0 0 1 2-2z" fill="#f4f1ea"/><path d="M32 11h11a2 2 0 0 1 2 2v40l-13-8.5z" fill="#8fdcb8"/></svg>
+      <span class="font-serif text-[1.6rem] leading-none">ZenMark</span>
+    </a>
+    <h1 class="font-serif text-5xl leading-tight text-ink">Settings</h1>
+    <p class="mt-2 text-mute">How the extension works with this browser.</p>
 
-  <div class="max-w-2xl mx-auto">
-    <div class="flex items-center gap-4 mb-12">
-      <div class="w-12 h-12 flex items-center justify-center">
-        <svg viewBox="19 11 26 42" class="h-10 w-auto" aria-hidden="true"><path d="M21 11h11v33.5L19 53V13a2 2 0 0 1 2-2z" fill="#f4f1ea"/><path d="M32 11h11a2 2 0 0 1 2 2v40l-13-8.5z" fill="#8fdcb8"/></svg>
-      </div>
-      <div>
-        <h1 class="text-3xl font-black tracking-tighter text-white">ZenMark Options</h1>
-        <p class="text-zinc-500 font-medium">Configure your vault's behavior.</p>
-      </div>
-    </div>
-
-    <div class="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-8">
-      <h2 class="text-xl font-bold text-white mb-2">Synchronization</h2>
-      <p class="text-zinc-400 text-sm mb-6">Configure how ZenMark interacts with your browser's native bookmarks.</p>
-
-      <div class="flex items-center justify-between p-4 rounded-lg bg-black border border-zinc-700">
+    <section class="mt-10 border-t border-line pt-8">
+      <div class="flex items-start justify-between gap-6">
         <div>
-          <label for="sync-toggle" class="font-bold text-white">Auto-sync from this browser</label>
-          <p class="text-xs text-zinc-500">Automatically add new Chrome bookmarks to your ZenMark vault.</p>
+          <h2 id="sync-label" class="text-base font-medium text-ink">Add new bookmarks automatically</h2>
+          <p id="sync-help" class="mt-1 max-w-md text-sm text-mute">Every 15 minutes, bookmarks you add in this browser are copied into your vault, encrypted. Nothing is ever deleted from either side. It only runs while the vault is unlocked.</p>
         </div>
-        <label for="sync-toggle" class="relative inline-flex items-center cursor-pointer">
-          <input type="checkbox" id="sync-toggle" class="sr-only peer">
-          <div class="w-11 h-6 bg-zinc-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-        </label>
+        <button id="sync-toggle" type="button" role="switch" aria-checked="false" aria-labelledby="sync-label" aria-describedby="sync-help"
+          class="press relative mt-1 h-7 w-12 shrink-0 rounded-full bg-line-strong transition-colors aria-checked:bg-jade">
+          <span class="absolute left-1 top-1 size-5 rounded-full bg-ink shadow transition-transform duration-200 [[aria-checked=true]>&]:translate-x-5 [[aria-checked=true]>&]:bg-canvas"></span>
+        </button>
       </div>
+      <p id="status" role="status" class="mt-3 h-5 text-sm text-jade"></p>
+    </section>
 
-      <p class="text-xs text-zinc-600 mt-4">
-        Auto-sync only runs while the vault is unlocked. After a browser restart, open the
-        ZenMark popup and unlock the vault to resume syncing.
-      </p>
+    <section class="border-t border-line pt-8">
+      <h2 class="text-base font-medium text-ink">Account</h2>
+      <p id="account" class="mt-1 text-sm text-mute">Not signed in.</p>
+      <div class="mt-4 flex flex-wrap gap-3">
+        <a href="https://zenmark.one/app" target="_blank" rel="noopener noreferrer" class="press inline-flex min-h-11 items-center rounded-full border border-line-strong px-5 font-medium text-ink hover:border-ink">Open ZenMark</a>
+        <button id="sign-out" type="button" hidden class="press inline-flex min-h-11 items-center rounded-full px-4 font-medium text-mute hover:text-ink">Sign out of the extension</button>
+      </div>
+    </section>
 
-       <div id="status" class="mt-6 text-center text-xs font-bold uppercase tracking-widest text-emerald-500 opacity-0 transition-opacity">
-         Settings Saved
-       </div>
-    </div>
-  </div>
+    <p class="mt-12 border-t border-line pt-6 text-xs text-faint">
+      Your passphrase is never stored. The unlocked vault lives in this browser's memory and is wiped when the browser closes.
+      <a href="https://zenmark.one/security" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4 hover:text-ink">How the encryption works</a> ·
+      <a href="https://zenmark.one/privacy" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4 hover:text-ink">Privacy</a>
+    </p>
+  </main>
 </body>
 </html>

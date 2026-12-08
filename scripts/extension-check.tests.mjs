@@ -38,6 +38,7 @@ function makeChromeMock() {
     listeners,
     runtime: {
       id: 'test-extension-id',
+      getURL: path => `chrome-extension://test-extension-id/${path}`,
       onMessage: { addListener: fn => listeners.message.push(fn) }
     },
     storage: { local: area(), session: area(), sync: area() },
@@ -103,8 +104,11 @@ export async function run() {
   let reply = await send({ type: 'GET_SESSION' }, { id: 'some-other-extension' });
   check('message from another extension is rejected', /untrusted/i.test(reply?.error ?? ''), JSON.stringify(reply));
 
-  reply = await send({ type: 'GET_SESSION' }, { id: 'test-extension-id', tab: { id: 1 } });
-  check('message from a tab is rejected', /untrusted/i.test(reply?.error ?? ''), JSON.stringify(reply));
+  reply = await send({ type: 'GET_SESSION' }, { id: 'test-extension-id', tab: { id: 1 }, url: 'https://evil.example/' });
+  check('message from a web page tab is rejected', /untrusted/i.test(reply?.error ?? ''), JSON.stringify(reply));
+
+  reply = await send({ type: 'GET_SESSION' }, { id: 'test-extension-id', tab: { id: 1 }, url: 'chrome-extension://test-extension-id/options/index.html' });
+  check('the options page, open in a tab, is trusted', !reply?.error, JSON.stringify(reply));
 
   // --- Locked vault -----------------------------------------------------------
   reply = await send({ type: 'GET_SESSION' });

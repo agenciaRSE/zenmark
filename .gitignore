@@ -32,3 +32,4 @@ extension/dist
 *.njsproj
 *.sln
 *.sw?
+extension/*.zip

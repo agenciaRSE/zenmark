@@ -197,10 +197,12 @@ async function hasImported(): Promise<boolean> {
 }
 
 chrome.runtime.onMessage.addListener((message: Message, sender, sendResponse) => {
-  // Only the extension's own pages may drive the vault. `externally_connectable`
-  // is not declared, so web pages cannot reach this listener at all; the check
-  // additionally rejects anything arriving from a tab.
-  if (sender.id !== chrome.runtime.id || sender.tab) {
+  // Only the extension's own pages may drive the vault: the popup, and the
+  // options page (which opens in a tab). `externally_connectable` is not
+  // declared, so web pages cannot reach this listener at all; the check also
+  // rejects anything else arriving from a tab, such as a content script.
+  const ownPage = !sender.tab || (sender.url ?? '').startsWith(chrome.runtime.getURL(''));
+  if (sender.id !== chrome.runtime.id || !ownPage) {
     sendResponse({ error: 'Rejected: untrusted sender' });
     return false;
   }
