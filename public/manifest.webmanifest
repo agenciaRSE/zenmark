@@ -3,7 +3,7 @@
   "short_name": "ZenMark",
   "description": "Your bookmarks, end-to-end encrypted, on every browser and phone.",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "background_color": "#000000",

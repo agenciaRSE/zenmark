@@ -63,6 +63,20 @@ function serviceWorker(): Plugin {
   };
 }
 
+/** Dev server: serve the app for the same routes the Worker sends to it. */
+function appRoutesInDev(): Plugin {
+  return {
+    name: 'zenmark-app-routes',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        if (req.url && /^\/(app|signin|share)(\/|\?|$)/.test(req.url)) req.url = '/app.html';
+        next();
+      });
+    }
+  };
+}
+
 export default defineConfig(() => {
   return {
     server: {
@@ -71,10 +85,12 @@ export default defineConfig(() => {
       // The API lives in the Worker: run `npm run cf:dev` alongside for /api.
       proxy: { '/api': 'http://127.0.0.1:8787' }
     },
-    plugins: [react(), tailwindcss(), cspMetaTag(), serviceWorker()],
+    plugins: [react(), tailwindcss(), cspMetaTag(), serviceWorker(), appRoutesInDev()],
     build: {
       outDir: 'dist',
-      sourcemap: false
+      sourcemap: false,
+      // The app lives at /app; dist/index.html is the public site (scripts/build-site.mjs).
+      rollupOptions: { input: path.resolve(__dirname, 'app.html') }
     },
     resolve: {
       alias: {

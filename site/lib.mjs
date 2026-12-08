@@ -1,0 +1,173 @@
+// Shared layout and building blocks for the static pages in site/pages.
+
+export const ORIGIN = 'https://zenmark.one';
+export const APP = '/app';
+
+export const esc = s =>
+  String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const NAV = [
+  ['/apps', 'Apps'],
+  ['/security', 'Security'],
+  ['/guides', 'Guides']
+];
+
+export const GUIDES = [
+  ['/guides/sync-bookmarks-across-browsers', 'Sync bookmarks across browsers', 'Every way to keep one set of bookmarks in Chrome, Firefox, Safari, Edge and Brave, and where each one breaks.'],
+  ['/guides/export-bookmarks', 'Export bookmarks from any browser', 'Step by step for Chrome, Edge, Brave, Firefox and Safari, plus what to do on a phone.'],
+  ['/guides/transfer-bookmarks-to-new-computer', 'Move bookmarks to a new computer', 'Three ways to carry bookmarks to a new machine, and the folders where browsers keep them.'],
+  ['/guides/backup-bookmarks', 'Back up and restore bookmarks', 'The backups your browser already makes, how to restore them, and a routine that takes two minutes a month.']
+];
+
+export const APPS = [
+  ['/apps/android', 'Android', 'Install ZenMark on the home screen and share links to it from any app.'],
+  ['/apps/iphone', 'iPhone and iPad', 'Add ZenMark to the home screen from Safari. It opens offline.'],
+  ['/apps/browser-extension', 'Chrome, Brave and Edge', 'The extension imports every bookmark in one go and saves the page you are on.'],
+  ['/apps/firefox', 'Firefox', 'Bring Firefox bookmarks in with one HTML file and keep them next to everything else.'],
+  ['/apps/safari', 'Safari', 'Export from Safari on the Mac and open the same library on your iPhone.']
+];
+
+export function link(href, text) {
+  return `<a href="${href}">${text}</a>`;
+}
+
+export function cta(label = 'Create your vault', href = APP, kind = 'primary') {
+  return `<a class="btn btn-${kind}" href="${href}">${label}${kind === 'primary' ? ' <span class="arrow" aria-hidden="true">&rarr;</span>' : ''}</a>`;
+}
+
+export function crumbs(items) {
+  return `<nav class="crumbs" aria-label="Breadcrumb"><ol>${items
+    .map(([href, name], i) =>
+      i === items.length - 1 ? `<li aria-current="page">${esc(name)}</li>` : `<li><a href="${href}">${esc(name)}</a></li>`
+    )
+    .join('')}</ol></nav>`;
+}
+
+export function breadcrumbSchema(items) {
+  return {
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map(([href, name], i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name,
+      item: ORIGIN + (href === '/' ? '/' : href)
+    }))
+  };
+}
+
+/** FAQ block plus its FAQPage schema. `items` = [question, answerHtml][] */
+export function faq(items) {
+  const html = `<div class="faq">${items
+    .map(([q, a]) => `<details><summary>${esc(q)}</summary><div class="answer">${a}</div></details>`)
+    .join('')}</div>`;
+  const schema = {
+    '@type': 'FAQPage',
+    mainEntity: items.map(([q, a]) => ({
+      '@type': 'Question',
+      name: q,
+      acceptedAnswer: { '@type': 'Answer', text: a.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() }
+    }))
+  };
+  return { html, schema };
+}
+
+export function cards(list, more = 'Read') {
+  return `<div class="cards">${list
+    .map(([href, title, text]) => `<a class="card" href="${href}"><h3>${esc(title)}</h3><p>${esc(text)}</p><span class="more">${more} &rarr;</span></a>`)
+    .join('')}</div>`;
+}
+
+/** Table of contents from the article's h2 ids. */
+export function toc(body, ctaText) {
+  const items = [...body.matchAll(/<h2 id="([^"]+)">(.*?)<\/h2>/g)];
+  return `<aside class="toc" aria-label="On this page"><p>On this page</p><ol>${items
+    .map(([, id, text]) => `<li><a href="#${id}">${text.replace(/<[^>]+>/g, '')}</a></li>`)
+    .join('')}</ol>${
+    ctaText
+      ? `<div class="toc-cta"><strong>${ctaText}</strong><span>Free, encrypted on your device, no extension needed on the phone.</span>${cta('Create your vault')}</div>`
+      : ''
+  }</aside>`;
+}
+
+export function ctaBand(title = 'One library. <em>Every</em> browser.', text = 'Free, end-to-end encrypted, and ready in about two minutes. You only need an email address.') {
+  return `<section class="section cta-band"><div class="wrap"><h2>${title}</h2><p>${text}</p><div class="hero-actions">${cta()}${cta('See the apps', '/apps', 'ghost')}</div></div></section>`;
+}
+
+function header(path) {
+  const navLinks = NAV.map(
+    ([href, name]) => `<a href="${href}"${path === href || path.startsWith(href + '/') ? ' aria-current="page"' : ''}>${name}</a>`
+  ).join('');
+  return `<header class="site-header"><div class="wrap">
+<a class="brand" href="/" aria-label="ZenMark home"><span class="brand-mark" aria-hidden="true">Z</span><span class="brand-name">ZenMark</span></a>
+<nav class="nav" aria-label="Main">${navLinks}<a href="${APP}" class="btn btn-primary btn-sm">Open app</a></nav>
+<details class="menu"><summary aria-label="Menu">Menu</summary><div class="menu-panel">${NAV.map(([h, n]) => `<a href="${h}">${n}</a>`).join('')}<a class="btn btn-primary" href="${APP}">Open app</a></div></details>
+</div></header>`;
+}
+
+function footer() {
+  const list = arr => `<ul>${arr.map(([h, n]) => `<li><a href="${h}">${n}</a></li>`).join('')}</ul>`;
+  return `<footer class="site-footer"><div class="wrap">
+<div class="footer-grid">
+<div><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">Z</span><span class="brand-name">ZenMark</span></a><p>An encrypted bookmark manager that opens in every browser and on every phone. Free, no ads, no trackers.</p></div>
+<div><h2>Product</h2>${list([[APP, 'Open the app'], ['/apps', 'All apps'], ['/security', 'Security'], ['/apps/browser-extension', 'Browser extension']])}</div>
+<div><h2>Guides</h2>${list(GUIDES.map(([h, t]) => [h, t]))}</div>
+<div><h2>Legal</h2>${list([['/privacy', 'Privacy'], ['/terms', 'Terms']])}</div>
+</div>
+<div class="footer-base"><span>&copy; ${new Date().getFullYear()} ZenMark</span><span>Encrypted on your device. Stored as ciphertext.</span></div>
+</div></footer>`;
+}
+
+/**
+ * Full HTML document.
+ * page: { path, title, description, body, schema?: object[], ogType?, noindex? }
+ */
+export function layout(page, assets) {
+  const url = ORIGIN + (page.path === '/' ? '/' : page.path);
+  const graph = [
+    {
+      '@type': 'Organization',
+      '@id': ORIGIN + '/#org',
+      name: 'ZenMark',
+      url: ORIGIN + '/',
+      logo: ORIGIN + '/icons/icon-512.png'
+    },
+    { '@type': 'WebSite', '@id': ORIGIN + '/#site', name: 'ZenMark', url: ORIGIN + '/', publisher: { '@id': ORIGIN + '/#org' } },
+    ...(page.schema || [])
+  ];
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(page.title)}</title>
+<meta name="description" content="${esc(page.description)}">
+${page.noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${url}">`}
+<meta name="theme-color" content="#0c0c0b">
+<link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preload" href="${assets.serif}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="${assets.inter}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="${assets.css}">
+<meta property="og:type" content="${page.ogType || 'website'}">
+<meta property="og:site_name" content="ZenMark">
+<meta property="og:title" content="${esc(page.ogTitle || page.title)}">
+<meta property="og:description" content="${esc(page.description)}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${ORIGIN}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c')}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+${header(page.path)}
+<main id="main">
+${page.body}
+</main>
+${footer()}
+</body>
+</html>
+`;
+}

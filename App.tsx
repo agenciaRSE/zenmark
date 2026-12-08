@@ -1,17 +1,15 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { X, RefreshCw } from 'lucide-react';
-import type { Bookmark, Folder, LegalSection } from './types';
-import Landing from './components/Landing';
+import type { Bookmark, Folder } from './types';
 import SignIn from './components/SignIn';
 import Unlock from './components/Unlock';
 import Dashboard from './components/Dashboard';
-import LegalModals from './components/LegalModals';
 import { createApi } from './lib/api';
 import { withOfflineCache } from './lib/offline-cache';
 import type { VaultSession } from './lib/vault-session';
 import type { VaultData } from './lib/vault-sync';
 
-type View = 'booting' | 'landing' | 'signin' | 'verifying' | 'unlock' | 'dashboard';
+type View = 'booting' | 'signin' | 'verifying' | 'unlock' | 'dashboard';
 
 const SAVE_DEBOUNCE_MS = 800;
 const SHARE_KEY = 'zm_share';
@@ -28,7 +26,7 @@ function takeShareFromUrl(): Shared | null {
     const params = new URLSearchParams(window.location.search);
     const text = params.get('text') || '';
     const url = params.get('url') || text.match(/https?:\/\/\S+/)?.[0] || '';
-    history.replaceState(null, '', '/');
+    history.replaceState(null, '', '/app');
     if (url) {
       const title = (params.get('title') || text.replace(url, '').trim() || new URL(url).hostname).slice(0, 300);
       sessionStorage.setItem(SHARE_KEY, JSON.stringify({ title, url }));
@@ -50,7 +48,6 @@ const App: React.FC = () => {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [activeLegal, setActiveLegal] = useState<LegalSection>(null);
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const session = useRef<VaultSession | null>(null);
@@ -74,14 +71,14 @@ const App: React.FC = () => {
         if (window.location.pathname === '/signin' && token) {
           setView('verifying');
           // Drop the token from the address bar and history before anything else.
-          history.replaceState(null, '', '/');
+          history.replaceState(null, '', '/app');
           const res = await api.verifyLink(token);
           await afterSignIn(res.email);
           return;
         }
         const me = await api.me();
         if (me) await afterSignIn(me.email);
-        else setView(window.location.pathname === '/signin' ? 'signin' : 'landing');
+        else setView('signin');
       } catch (err: any) {
         notify('error', err.message || 'Could not reach ZenMark.');
         setView('signin');
@@ -173,7 +170,7 @@ const App: React.FC = () => {
     }
     await api.logout().catch(() => undefined);
     setEmail('');
-    setView('landing');
+    setView('signin');
   };
 
   const handleChangePassphrase = async (newPassphrase: string) => {
@@ -187,7 +184,7 @@ const App: React.FC = () => {
     await api.deleteAccount(confirmEmail);
     clearVault();
     setEmail('');
-    setView('landing');
+    setView('signin');
     notify('success', 'Your account and vault were deleted.');
   };
 
@@ -199,10 +196,7 @@ const App: React.FC = () => {
           <p>{view === 'verifying' ? 'Signing you in…' : 'Loading…'}</p>
         </div>
       )}
-      {view === 'landing' && (
-        <Landing onRegister={() => setView('signin')} onLogin={() => setView('signin')} onOpenLegal={setActiveLegal} />
-      )}
-      {view === 'signin' && <SignIn api={api} onSignedIn={afterSignIn} onBack={() => setView('landing')} />}
+      {view === 'signin' && <SignIn api={api} onSignedIn={afterSignIn} onBack={() => window.location.assign('/')} />}
       {view === 'unlock' && (
         <Unlock api={api} email={email} hasVault={hasVault} onUnlocked={handleUnlocked} onSignOut={() => lockOrSignOut(true)} />
       )}
@@ -223,7 +217,6 @@ const App: React.FC = () => {
         />
       )}
 
-      {activeLegal && <LegalModals section={activeLegal} onClose={() => setActiveLegal(null)} />}
 
       {notification && (
         <div
