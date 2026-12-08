@@ -1,0 +1,28 @@
+
+/* ---------- Isometric figures (anatomy kit, tuned to the site palette) ---------- */
+.iso {
+  --anatomy-page: var(--canvas); --anatomy-card: #11110f; --anatomy-text: var(--mute); --anatomy-strong: var(--ink); --anatomy-muted: var(--faint);
+  --anatomy-face: #22221e; --anatomy-top: #262622;
+  --anatomy-shade-0: #121210; --anatomy-shade-1: #171715; --anatomy-shade-2: #1c1c19; --anatomy-shade-3: #20201d;
+  --anatomy-lit-top: #34332e; --anatomy-lit-shade: #282723;
+  --anatomy-hi: #ebe7de; --anatomy-mid: #8c887f; --anatomy-lo: #57544d; --anatomy-faint: #37352f; --anatomy-lit: #fffdf7;
+  --anatomy-dot: var(--ink); --anatomy-green: var(--jade);
+  --anatomy-mono: var(--mono);
+}
+.figure-wrap .iso-figure { margin: 0; }
+.figure-wrap .iso-plate {
+  border-radius: calc(var(--radius) + 4px);
+  box-shadow: 0 0 0 1px var(--line), 0 30px 80px -40px rgba(0, 0, 0, 0.8);
+  background:
+    radial-gradient(60% 70% at 70% 30%, rgba(143, 220, 184, 0.05), transparent 70%),
+    var(--anatomy-card);
+}
+.figure-wrap .iso-svg { max-width: 54rem; }
+.figure-wrap .iso-legend { margin-top: 1rem; font-size: 0.875rem; color: var(--mute); }
+.figure-wrap .iso-caption { max-width: var(--measure); }
+.figure-wrap .iso-plate-corner { font-size: 0.6875rem; }
+.figure-wrap [data-corner='readout'] { color: var(--jade); }
+@media (max-width: 560px) {
+  .figure-wrap [data-corner='hint'] { display: none; }
+  .figure-wrap .iso-plate { padding: 44px 8px 40px; }
+}

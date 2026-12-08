@@ -1,3 +1,4 @@
+import { figure as press } from '../figures/cipher-press.mjs';
 import { cta, faq, cards, ctaBand, APPS, GUIDES, ORIGIN } from '../lib.mjs';
 
 const rows = [
@@ -45,6 +46,7 @@ export default {
     },
     questions.schema
   ],
+  scripts: [press.script],
   body: `
 <section class="hero"><div class="wrap">
 <p class="eyebrow">Encrypted bookmark manager</p>
@@ -62,6 +64,11 @@ ${ledger}
 <p>Most people don&rsquo;t live like that. You use Chrome at work, Firefox at home, Safari on the iPhone, and your bookmarks end up scattered across three accounts. ZenMark fixes that with a boring, solid idea: keep the bookmarks in one place, encrypt them properly, and make that place open anywhere a web page opens.</p>
 <p>No new browser to switch to. No company reading your reading list.</p>
 </div>
+</div></section>
+
+<section class="section"><div class="wrap">
+<div class="section-head"><p class="eyebrow">Under the hood</p><h2>Sealed on your device, <em>before</em> it travels.</h2><p>Every bookmark is encrypted in your browser with a key only your passphrase can make. What reaches our server is already sealed, and it stays that way.</p></div>
+<div class="iso figure-wrap">${press.html}</div>
 </div></section>
 
 <section class="section"><div class="wrap">

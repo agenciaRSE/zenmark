@@ -376,7 +376,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         <div className={`p-6 pb-4 flex flex-col h-full overflow-hidden ${isSidebarCollapsed ? 'items-center' : ''}`}>
           <div className={`flex items-center gap-3 mb-10 ${isSidebarCollapsed ? 'justify-center' : 'justify-between'}`}>
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center shadow-lg shrink-0"><span className="text-black font-black text-lg">Z</span></div>
+              <div className="w-9 h-9 flex items-center justify-center shrink-0"><svg viewBox="19 11 26 42" className="h-8 w-auto" aria-hidden="true"><path d="M21 11h11v33.5L19 53V13a2 2 0 0 1 2-2z" fill="#f4f1ea" /><path d="M32 11h11a2 2 0 0 1 2 2v40l-13-8.5z" fill="#8fdcb8" /></svg></div>
               {!isSidebarCollapsed && (<div className="flex flex-col overflow-hidden"><span className="font-bold text-white tracking-tight whitespace-nowrap">ZenMark</span><span className="text-[10px] text-zinc-500">{isSyncing ? 'Saving…' : 'Encrypted · saved'}</span></div>)}
             </div>
             <button onClick={() => setIsSidebarCollapsed(true)} className="p-1 text-zinc-600 hover:text-white lg:hidden"><X size={20}/></button>

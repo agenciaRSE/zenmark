@@ -3,6 +3,9 @@
 export const ORIGIN = 'https://zenmark.one';
 export const APP = '/app';
 
+/** The ribbon: left half readable (paper), right half encrypted (jade). */
+const MARK = '<svg class="brand-mark" viewBox="19 11 26 42" aria-hidden="true"><path d="M21 11h11v33.5L19 53V13a2 2 0 0 1 2-2z" fill="#f4f1ea"/><path d="M32 11h11a2 2 0 0 1 2 2v40l-13-8.5z" fill="#8fdcb8"/></svg>';
+
 export const esc = s =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -98,7 +101,7 @@ function header(path) {
     ([href, name]) => `<a href="${href}"${path === href || path.startsWith(href + '/') ? ' aria-current="page"' : ''}>${name}</a>`
   ).join('');
   return `<header class="site-header"><div class="wrap">
-<a class="brand" href="/" aria-label="ZenMark home"><span class="brand-mark" aria-hidden="true">Z</span><span class="brand-name">ZenMark</span></a>
+<a class="brand" href="/" aria-label="ZenMark home">${MARK}<span class="brand-name">ZenMark</span></a>
 <nav class="nav" aria-label="Main">${navLinks}<a href="${APP}" class="btn btn-primary btn-sm">Open app</a></nav>
 <details class="menu"><summary aria-label="Menu">Menu</summary><div class="menu-panel">${NAV.map(([h, n]) => `<a href="${h}">${n}</a>`).join('')}<a class="btn btn-primary" href="${APP}">Open app</a></div></details>
 </div></header>`;
@@ -108,7 +111,7 @@ function footer() {
   const list = arr => `<ul>${arr.map(([h, n]) => `<li><a href="${h}">${n}</a></li>`).join('')}</ul>`;
   return `<footer class="site-footer"><div class="wrap">
 <div class="footer-grid">
-<div><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">Z</span><span class="brand-name">ZenMark</span></a><p>An encrypted bookmark manager that opens in every browser and on every phone. Free, no ads, no trackers.</p></div>
+<div><a class="brand" href="/">${MARK}<span class="brand-name">ZenMark</span></a><p>An encrypted bookmark manager that opens in every browser and on every phone. Free, no ads, no trackers.</p></div>
 <div><h2>Product</h2>${list([[APP, 'Open the app'], ['/apps', 'All apps'], ['/security', 'Security'], ['/apps/browser-extension', 'Browser extension']])}</div>
 <div><h2>Guides</h2>${list(GUIDES.map(([h, t]) => [h, t]))}</div>
 <div><h2>Legal</h2>${list([['/privacy', 'Privacy'], ['/terms', 'Terms']])}</div>
@@ -143,6 +146,7 @@ export function layout(page, assets) {
 <meta name="description" content="${esc(page.description)}">
 ${page.noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${url}">`}
 <meta name="theme-color" content="#0c0c0b">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -167,6 +171,7 @@ ${header(page.path)}
 ${page.body}
 </main>
 ${footer()}
+${(page.scriptUrls || []).map(src => `<script src="${src}" defer></script>`).join('')}
 </body>
 </html>
 `;

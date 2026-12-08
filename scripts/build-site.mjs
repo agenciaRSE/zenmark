@@ -1,11 +1,13 @@
 // Builds the public site (site/pages/*.mjs) into dist/ after `vite build`.
-// Pages are plain HTML with one hashed stylesheet and self-hosted fonts: no JS.
+// Pages are plain HTML with one hashed stylesheet and self-hosted fonts. A page
+// may add `scripts` (source strings), written as hashed files under /assets/.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { layout, ORIGIN } from '../site/lib.mjs';
+import { ISO_CSS } from '../site/vendor/anatomy/iso-kit.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const dist = path.join(root, 'dist');
@@ -26,7 +28,7 @@ const fonts = {
   'inter-wght.woff2': 'node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2',
   'jetbrains-mono-wght.woff2': 'node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2'
 };
-let css = fs.readFileSync(path.join(root, 'site/site.css'), 'utf8');
+let css = fs.readFileSync(path.join(root, 'site/site.css'), 'utf8') + ISO_CSS + fs.readFileSync(path.join(root, 'site/figures/figures.css'), 'utf8');
 const fontUrls = {};
 for (const [name, src] of Object.entries(fonts)) {
   const file = hashed(name, fs.readFileSync(path.join(root, src)));
@@ -53,6 +55,7 @@ for (const page of pages) {
   if (!page.title || !page.description) throw new Error(`${page.path}: title and description are required`);
   if (/—/.test(page.body + page.title + page.description)) throw new Error(`${page.path}: em dash in copy`);
   const out = page.path === '/' ? 'index.html' : page.path === '/404' ? '404.html' : `${page.path.slice(1)}.html`;
+  page.scriptUrls = (page.scripts || []).map(src => `/assets/${hashed('figure.js', Buffer.from(src))}`);
   const target = path.join(dist, out);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, layout(page, assets));
