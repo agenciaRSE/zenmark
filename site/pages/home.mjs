@@ -19,7 +19,7 @@ ${rows.map(r => `<li><span class="cipher">${r[3]}…</span></li>`).join('')}
 </div>`;
 
 const questions = faq([
-  ['Is ZenMark free?', '<p>Yes. There is no paid plan, no ads and no tracking. The full source code goes public on GitHub with the launch, so anyone can check what the app does with their data.</p>'],
+  ['Is ZenMark free?', '<p>Yes. There is no paid plan, no ads and no tracking. ZenMark is open source (AGPL-3.0) and the full code is public <a href="https://github.com/agenciaRSE/zenmark">on GitHub</a>, so anyone can check what the app does with their data.</p>'],
   ['Can you see my bookmarks?', '<p>No. Your vault is encrypted on your device before it is uploaded, with a key derived from a passphrase we never receive. What we can see is your email address, the size of your vault and when it was last saved. That is all the server has.</p>'],
   ['What happens if I forget my passphrase?', '<p>When you create a vault, ZenMark shows a recovery key once: 32 characters you save somewhere safe. With it you can open the vault and set a new passphrase. If you lose both, nobody can open the vault, us included. That is the price of real end-to-end encryption, and we would rather say it up front.</p>'],
   ['Does it work on iPhone and Android?', '<p>Yes. ZenMark runs in the phone browser you already have, and you can add it to the home screen so it opens like an app, even offline. On Android it also appears in the share menu. <a href="/apps">See every platform</a>.</p>'],

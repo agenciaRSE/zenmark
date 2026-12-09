@@ -65,3 +65,7 @@ in `.env.local`, and add that origin to `host_permissions` in
 ## Security model
 
 See [SECURITY.md](SECURITY.md).
+
+## License
+
+ZenMark is open source under the [GNU Affero General Public License v3.0](LICENSE). If you run a modified version as a service, you must publish its source to its users.
