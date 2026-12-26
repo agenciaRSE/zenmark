@@ -107,7 +107,9 @@ function header(path) {
 </div></header>`;
 }
 
-function footer() {
+function footer(path) {
+  // Maker credit on the home page only: a sitewide link adds nothing for readers.
+  const maker = path === '/' ? ' &middot; Made by <a href="https://agenciarse.com/en/custom-software/" target="_blank" rel="noopener">AGENCIA RSE</a>' : '';
   const list = arr => `<ul>${arr.map(([h, n]) => `<li><a href="${h}">${n}</a></li>`).join('')}</ul>`;
   return `<footer class="site-footer"><div class="wrap">
 <div class="footer-grid">
@@ -116,7 +118,7 @@ function footer() {
 <div><h2>Guides</h2>${list(GUIDES.map(([h, t]) => [h, t]))}</div>
 <div><h2>Legal</h2>${list([['/privacy', 'Privacy'], ['/terms', 'Terms']])}</div>
 </div>
-<div class="footer-base"><span>&copy; ${new Date().getFullYear()} ZenMark</span><span>Encrypted on your device. Stored as ciphertext.</span></div>
+<div class="footer-base"><span>&copy; ${new Date().getFullYear()} ZenMark${maker}</span><span>Encrypted on your device. Stored as ciphertext.</span></div>
 </div></footer>`;
 }
 
@@ -170,7 +172,7 @@ ${header(page.path)}
 <main id="main">
 ${page.body}
 </main>
-${footer()}
+${footer(page.path)}
 ${(page.scriptUrls || []).map(src => `<script src="${src}" defer></script>`).join('')}
 </body>
 </html>
