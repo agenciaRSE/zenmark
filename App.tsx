@@ -3,11 +3,12 @@ import type { Bookmark, Folder } from './types';
 import SignIn from './components/SignIn';
 import Unlock from './components/Unlock';
 import Dashboard from './components/Dashboard';
-import { BrandMark, Spinner, Toast } from './components/ui';
+import { BrandMark, Modal, Spinner, Toast, btn } from './components/ui';
 import { createApi } from './lib/api';
 import { withOfflineCache } from './lib/offline-cache';
 import type { VaultSession } from './lib/vault-session';
 import type { VaultData } from './lib/vault-sync';
+import { createVaultSaves, type SaveStatus } from './lib/vault-saves';
 
 type View = 'booting' | 'signin' | 'verifying' | 'unlock' | 'dashboard';
 
@@ -47,13 +48,14 @@ const App: React.FC = () => {
   const [hasVault, setHasVault] = useState(false);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
-  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SaveStatus>('saved');
+  const [closing, setClosing] = useState(false);
+  const [confirmExit, setConfirmExit] = useState<'lock' | 'sign out' | null>(null);
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const session = useRef<VaultSession | null>(null);
-  /** JSON of what the server holds, so a state update that came from a save does not save again. */
-  const lastSaved = useRef('');
-  const saving = useRef<Promise<void>>(Promise.resolve());
+  const saves = useRef<ReturnType<typeof createVaultSaves> | null>(null);
+  const timer = useRef<number | undefined>(undefined);
 
   const notify = (type: 'success' | 'error', message: string) => setNotification({ type, message });
 
@@ -93,61 +95,49 @@ const App: React.FC = () => {
   }, [notification]);
 
   const applyVault = (data: VaultData) => {
-    lastSaved.current = JSON.stringify(data);
     setBookmarks(data.bookmarks);
     setFolders(data.folders);
   };
 
   const handleUnlocked = (unlocked: VaultSession, data: VaultData) => {
     session.current = unlocked;
+    saves.current = createVaultSaves(
+      data, snapshot => unlocked.save(snapshot), setSyncStatus, applyVault,
+      message => notify('error', `${message} Keep ZenMark open to save your changes when you reconnect.`)
+    );
+    setSyncStatus('saved');
+    // The first setup also enters here. Locking must return to the unlock form.
+    setHasVault(true);
     applyVault(data);
     setView('dashboard');
     if (api.offline()) notify('error', 'You are offline. This is the copy saved on this device. Edits are saved when you are back online, as long as ZenMark stays open.');
   };
 
-  // Back online: retry any edit that could not be saved.
-  const [retryTick, setRetryTick] = useState(0);
+  // Include the debounce window in the status and the unsaved-changes guard.
   useEffect(() => {
-    const onOnline = () => setRetryTick(t => t + 1);
-    window.addEventListener('online', onOnline);
-    return () => window.removeEventListener('online', onOnline);
-  }, []);
-
-  // Debounced, serialised saves. The session merges with other devices on conflict.
-  useEffect(() => {
-    if (view !== 'dashboard' || !session.current) return;
-    const current: VaultData = { bookmarks, folders };
-    if (JSON.stringify(current) === lastSaved.current) return;
-
-    const timer = setTimeout(() => {
-      saving.current = saving.current.then(async () => {
-        const active = session.current;
-        if (!active) return;
-        setIsSyncing(true);
-        try {
-          const stored = await active.save(current);
-          const storedJson = JSON.stringify(stored);
-          lastSaved.current = storedJson;
-          // Another device changed the vault meanwhile: show the merged result.
-          if (storedJson !== JSON.stringify(current)) applyVault(stored);
-        } catch (err: any) {
-          notify('error', `Not saved: ${err.message} Keep ZenMark open: your changes are saved when you are back online.`);
-        } finally {
-          setIsSyncing(false);
-        }
-      });
-    }, SAVE_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [bookmarks, folders, view, retryTick]);
-
-  // Warn before closing the tab with unsaved edits.
-  useEffect(() => {
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (view === 'dashboard' && JSON.stringify({ bookmarks, folders }) !== lastSaved.current) e.preventDefault();
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+    const active = saves.current;
+    if (view !== 'dashboard' || !active) return;
+    active.stage({ bookmarks, folders });
+    if (!active.hasChanges()) return;
+    timer.current = window.setTimeout(() => void active.flush(), SAVE_DEBOUNCE_MS);
+    return () => clearTimeout(timer.current);
   }, [bookmarks, folders, view]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      clearTimeout(timer.current);
+      void saves.current?.flush();
+    };
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (saves.current?.hasChanges()) e.preventDefault();
+    };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
+  }, []);
 
   const handleShareHandled = useCallback(() => {
     sessionStorage.removeItem(SHARE_KEY);
@@ -156,27 +146,42 @@ const App: React.FC = () => {
 
   const clearVault = () => {
     session.current = null;
-    lastSaved.current = '';
+    clearTimeout(timer.current);
+    saves.current = null;
+    setNotification(null);
     setBookmarks([]);
     setFolders([]);
   };
 
-  const lockOrSignOut = async (signOut: boolean) => {
-    await saving.current;
-    clearVault();
-    if (!signOut) {
-      setView('unlock');
+  const lockOrSignOut = async (signOut: boolean, discard = false) => {
+    setClosing(true);
+    setConfirmExit(null);
+    clearTimeout(timer.current);
+    if (!discard && saves.current && !(await saves.current.flush())) {
+      setConfirmExit(signOut ? 'sign out' : 'lock');
+      setClosing(false);
       return;
     }
-    await api.logout().catch(() => undefined);
-    setEmail('');
-    setView('signin');
+    clearVault();
+    if (signOut) {
+      await api.logout().catch(() => undefined);
+      setEmail('');
+      setView('signin');
+    } else {
+      setView('unlock');
+    }
+    setClosing(false);
   };
 
   const handleChangePassphrase = async (newPassphrase: string) => {
-    if (!session.current) return;
-    await saving.current;
-    applyVault(await session.current.changePassphrase(newPassphrase, { bookmarks, folders }));
+    const active = session.current;
+    clearTimeout(timer.current);
+    const current = await saves.current?.flush();
+    if (!active || active !== session.current) return;
+    if (!current) throw new Error('Save your edits before changing your passphrase.');
+    const updated = await active.changePassphrase(newPassphrase, current);
+    if (active !== session.current) return;
+    handleUnlocked(active, updated);
     notify('success', 'Passphrase changed. Use it next time you unlock.');
   };
 
@@ -190,17 +195,17 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-dvh bg-canvas text-body">
-      {(view === 'booting' || view === 'verifying') && (
+      {(view === 'booting' || view === 'verifying' || closing) && (
         <div className="flex min-h-dvh flex-col items-center justify-center gap-5 text-mute" role="status">
           <BrandMark className="h-10 w-auto" />
-          <p className="flex items-center gap-2 text-sm"><Spinner size={14} /> {view === 'verifying' ? 'Signing you in…' : 'Opening ZenMark…'}</p>
+          <p className="flex items-center gap-2 text-sm"><Spinner size={14} /> {closing ? 'Closing your vault…' : view === 'verifying' ? 'Signing you in…' : 'Opening ZenMark…'}</p>
         </div>
       )}
       {view === 'signin' && <SignIn api={api} onSignedIn={afterSignIn} onBack={() => window.location.assign('/')} />}
-      {view === 'unlock' && (
+      {view === 'unlock' && !closing && (
         <Unlock api={api} email={email} hasVault={hasVault} onUnlocked={handleUnlocked} onSignOut={() => lockOrSignOut(true)} />
       )}
-      {view === 'dashboard' && (
+      {view === 'dashboard' && !closing && (
         <Dashboard
           user={{ email }}
           onLock={() => lockOrSignOut(false)}
@@ -211,14 +216,25 @@ const App: React.FC = () => {
           setBookmarks={setBookmarks}
           folders={folders}
           setFolders={setFolders}
-          isSyncing={isSyncing}
+          syncStatus={syncStatus}
           share={share}
           onShareHandled={handleShareHandled}
         />
       )}
 
+      {confirmExit && (
+        <Modal title="Unsaved changes" onClose={() => setConfirmExit(null)}
+          description="Your latest edits haven’t been saved. Keep ZenMark open to try again when you reconnect.">
+          <div className="flex flex-col gap-2">
+            <button className={btn.primary} onClick={() => setConfirmExit(null)}>Keep vault open</button>
+            <button className={btn.danger} onClick={() => lockOrSignOut(confirmExit === 'sign out', true)}>
+              {confirmExit === 'lock' ? 'Discard edits and lock' : 'Discard edits and sign out'}
+            </button>
+          </div>
+        </Modal>
+      )}
 
-      {notification && (
+      {notification && !closing && !confirmExit && (
         <Toast tone={notification.type === 'error' ? 'error' : 'info'} message={notification.message} onDismiss={() => setNotification(null)} />
       )}
     </div>

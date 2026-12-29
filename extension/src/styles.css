@@ -6,4 +6,5 @@
 @source "../../components";
 @source "./";
 
-html, body { background: var(--color-canvas); }
+/* The toolbar popup has a fixed viewport set by the browser. */
+html:has(body.popup) { scrollbar-gutter: auto; }

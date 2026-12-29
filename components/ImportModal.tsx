@@ -49,16 +49,16 @@ const ImportModal: React.FC<ImportModalProps> = ({ onClose, onConfirm, fileConte
 
       {!analysis.error && (
         <dl className="mb-6 grid grid-cols-3 divide-x divide-line rounded-xl border border-line bg-canvas text-center">
-          <div className="p-3"><dt className="text-xs text-faint">In the file</dt><dd className="mt-1 font-serif text-3xl tabular-nums text-ink">{n(analysis.bookmarks.length)}</dd></div>
-          <div className="p-3"><dt className="text-xs text-faint">New</dt><dd className="mt-1 font-serif text-3xl tabular-nums text-jade">{n(analysis.newBookmarkCount)}</dd></div>
-          <div className="p-3"><dt className="text-xs text-faint">Folders</dt><dd className="mt-1 font-serif text-3xl tabular-nums text-ink">{n(analysis.folders.length)}</dd></div>
+          <div className="p-2 sm:p-3"><dt className="text-xs text-faint">In the file</dt><dd className="mt-1 font-semibold text-2xl tracking-tight tabular-nums text-ink">{n(analysis.bookmarks.length)}</dd></div>
+          <div className="p-2 sm:p-3"><dt className="text-xs text-faint">New</dt><dd className="mt-1 font-semibold text-2xl tracking-tight tabular-nums text-jade">{n(analysis.newBookmarkCount)}</dd></div>
+          <div className="p-2 sm:p-3"><dt className="text-xs text-faint">Folders</dt><dd className="mt-1 font-semibold text-2xl tracking-tight tabular-nums text-ink">{n(analysis.folders.length)}</dd></div>
         </dl>
       )}
 
       <fieldset className="space-y-2" disabled={Boolean(analysis.error)}>
         <legend className="mb-2 text-sm font-medium text-ink">How to import</legend>
         <label className={option(!isOverwrite)}>
-          <input type="radio" name="import-mode" checked={!isOverwrite} onChange={() => setIsOverwrite(false)} className="mt-0.5 size-4 shrink-0 accent-[#8fdcb8]" />
+          <input type="radio" name="import-mode" checked={!isOverwrite} onChange={() => setIsOverwrite(false)} className="mt-0.5 size-4 shrink-0 accent-jade" />
           <span>
             <span className="block text-sm font-medium text-ink">Add the new ones</span>
             <span className="block text-sm text-mute">
@@ -67,7 +67,7 @@ const ImportModal: React.FC<ImportModalProps> = ({ onClose, onConfirm, fileConte
           </span>
         </label>
         <label className={option(isOverwrite, true)}>
-          <input type="radio" name="import-mode" checked={isOverwrite} onChange={() => setIsOverwrite(true)} className="mt-0.5 size-4 shrink-0 accent-[#f2a7a0]" />
+          <input type="radio" name="import-mode" checked={isOverwrite} onChange={() => setIsOverwrite(true)} className="mt-0.5 size-4 shrink-0 accent-danger" />
           <span>
             <span className={`block text-sm font-medium ${isOverwrite ? 'text-danger' : 'text-ink'}`}>Replace my whole vault</span>
             <span className="block text-sm text-mute">Deletes every bookmark and folder you have now, then imports the file.</span>

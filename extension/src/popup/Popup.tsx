@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import type { Bookmark, Folder } from '../../../types';
 import { Check, ChevronDown, ChevronRight, ExternalLink, Folder as FolderIcon, Lock, Search, Settings, Upload } from 'lucide-react';
-import { BrandMark, ErrorBox, Field, Spinner, btn, inputClass } from '../../../components/ui';
+import { BrandMark, ErrorBox, Field, Monogram, Spinner, btn, hostOf, inputClass } from '../../../components/ui';
 
 type View = 'loading' | 'email' | 'code' | 'unlock' | 'import' | 'main';
 type Vault = { bookmarks: Bookmark[]; folders: Folder[] };
@@ -17,23 +17,13 @@ function send<T = any>(message: unknown): Promise<T> {
   );
 }
 
-const hostOf = (url: string) => {
-  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
-};
 const sameUrl = (a: string, b: string) => a.replace(/\/$/, '') === b.replace(/\/$/, '');
-
-/** Drawn from the site name on this device: fetching favicons would leak the vault's sites. */
-const Monogram: React.FC<{ url: string }> = ({ url }) => (
-  <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-raised-2 text-[11px] font-semibold uppercase text-ink">
-    {hostOf(url).charAt(0) || '·'}
-  </span>
-);
 
 const Row: React.FC<{ b: Bookmark; indent?: number; folder?: string }> = ({ b, indent = 0, folder }) => (
   <li>
     <a href={b.url} target="_blank" rel="noopener noreferrer" style={{ paddingLeft: 8 + indent }}
       className="flex min-h-11 items-center gap-2.5 rounded-lg pr-2 hover:bg-ink/[0.05]">
-      <Monogram url={b.url} />
+      <Monogram compact url={b.url} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm text-ink">{b.title}</span>
         <span className="block truncate font-mono text-[11px] text-faint">{hostOf(b.url)}{folder && <span className="font-sans"> · in {folder}</span>}</span>
@@ -44,9 +34,9 @@ const Row: React.FC<{ b: Bookmark; indent?: number; folder?: string }> = ({ b, i
 
 /** Sign-in and unlock screens: brand on top, one form. */
 const Screen: React.FC<{ title: string; children: React.ReactNode; lead?: React.ReactNode; footer?: React.ReactNode }> = ({ title, lead, children, footer }) => (
-  <div className="enter flex h-full flex-col px-6 pb-5 pt-6">
+  <div className="enter pane flex h-full flex-col overflow-y-auto px-6 pb-5 pt-6">
     <BrandMark className="mb-6 h-8 w-auto self-start" />
-    <h1 className="font-serif text-[2rem] leading-[1.05] text-ink text-balance">{title}</h1>
+    <h1 className="text-[1.75rem] font-semibold tracking-[-0.045em] leading-tight text-ink text-balance">{title}</h1>
     {lead && <p className="mb-6 mt-2 text-sm text-mute text-pretty">{lead}</p>}
     <div className="flex-1">{children}</div>
     {footer && <div className="pt-4 text-center text-xs text-faint">{footer}</div>}
@@ -136,7 +126,7 @@ const Popup: React.FC = () => {
 
     case 'email':
       return (
-        <Screen title="Sign in to ZenMark" lead="No password. We email you an 8-digit code."
+        <Screen key={view} title="Sign in to ZenMark" lead="No password. We email you an 8-digit code."
           footer={<>New here? The same email creates your account.</>}>
           {error && <ErrorBox message={error} />}
           <form className="space-y-4" onSubmit={e => { e.preventDefault(); run(async () => { await send({ type: 'START_SIGNIN', payload: { email: email.trim() } }); setView('code'); }); }}>
@@ -148,7 +138,7 @@ const Popup: React.FC = () => {
 
     case 'code':
       return (
-        <Screen title="Check your inbox" lead={<>Type the code we sent to <span className="break-all text-ink">{email}</span>.</>}
+        <Screen key={view} title="Check your inbox" lead={<>Type the code we sent to <span className="wrap-anywhere text-ink">{email}</span>.</>}
           footer={<button onClick={() => { setView('email'); setCode(''); setError(''); }} className={btn.quiet}>Use another email</button>}>
           {error && <ErrorBox message={error} />}
           <form className="space-y-4" onSubmit={e => { e.preventDefault(); run(async () => { await send({ type: 'VERIFY_CODE', payload: { email: email.trim(), code } }); setView('unlock'); }); }}>
@@ -162,7 +152,7 @@ const Popup: React.FC = () => {
 
     case 'unlock':
       return (
-        <Screen title="Unlock your vault" lead={<>Signed in as <span className="break-all text-ink">{email}</span>.</>}
+        <Screen key={view} title="Unlock your vault" lead={<>Signed in as <span className="wrap-anywhere text-ink">{email}</span>.</>}
           footer={<>No vault yet, or forgot your passphrase? <a className="text-mute underline underline-offset-4 hover:text-ink" href={APP_URL} target="_blank" rel="noopener noreferrer">Open ZenMark</a><br /><button onClick={signOut} className={`${btn.quiet} mt-1 min-h-9`}>Sign out</button></>}>
           {error && <ErrorBox message={error} />}
           <form className="space-y-4" onSubmit={e => {
@@ -181,7 +171,7 @@ const Popup: React.FC = () => {
 
     case 'import':
       return (
-        <Screen title="Bring your bookmarks" lead="Copy this browser’s bookmarks and folders into your vault. They are encrypted before they leave the browser."
+        <Screen key={view} title="Bring your bookmarks" lead="Copy this browser’s bookmarks and folders into your vault. They are encrypted before they leave the browser."
           footer={<button onClick={() => setView('main')} className={btn.quiet}>Skip for now</button>}>
           {error && <ErrorBox message={error} />}
           <fieldset className="mb-5 space-y-2">
@@ -191,7 +181,7 @@ const Popup: React.FC = () => {
               { value: true, title: 'Replace my vault', text: 'Deletes what is in ZenMark now.' },
             ].map(o => (
               <label key={String(o.value)} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors ${overwrite === o.value ? (o.value ? 'border-danger/50 bg-danger/[0.06]' : 'border-jade/40 bg-jade/[0.05]') : 'border-line-strong hover:border-ink/40'}`}>
-                <input type="radio" name="mode" checked={overwrite === o.value} onChange={() => setOverwrite(o.value)} className={`mt-0.5 size-4 shrink-0 ${o.value ? 'accent-[#f2a7a0]' : 'accent-[#8fdcb8]'}`} />
+                <input type="radio" name="mode" checked={overwrite === o.value} onChange={() => setOverwrite(o.value)} className={`mt-0.5 size-4 shrink-0 ${o.value ? 'accent-danger' : 'accent-jade'}`} />
                 <span><span className={`block text-sm font-medium ${o.value && overwrite ? 'text-danger' : 'text-ink'}`}>{o.title}</span><span className="block text-xs text-mute">{o.text}</span></span>
               </label>
             ))}
@@ -211,7 +201,7 @@ const Popup: React.FC = () => {
           <header className="flex h-14 shrink-0 items-center gap-1 border-b border-line pl-4 pr-2">
             <a href={APP_URL} target="_blank" rel="noopener noreferrer" className="mr-auto flex items-center gap-2 rounded-lg text-ink" title="Open ZenMark">
               <BrandMark className="h-5 w-auto" />
-              <span className="font-serif text-xl leading-none">ZenMark</span>
+              <span className="text-lg font-semibold tracking-[-0.05em] leading-none">ZenMark</span>
               <ExternalLink size={12} className="text-faint" aria-hidden="true" />
             </a>
             <button aria-label="Settings" title="Settings" onClick={() => chrome.runtime.openOptionsPage()} className={btn.icon}><Settings size={17} /></button>
@@ -238,7 +228,7 @@ const Popup: React.FC = () => {
                   });
                 }}>
                   <div className="flex items-center gap-2.5 px-1">
-                    <Monogram url={tab.url} />
+                    <Monogram compact url={tab.url} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm text-ink">{tab.title}</span>
                       <span className="block truncate font-mono text-[11px] text-faint">{hostOf(tab.url)}</span>
@@ -247,7 +237,7 @@ const Popup: React.FC = () => {
                   <div className="flex gap-2">
                     <label htmlFor="save-folder" className="sr-only">Folder</label>
                     <select id="save-folder" value={saveFolder} onChange={e => setSaveFolder(e.target.value)}
-                      className={`${inputClass} min-h-11 min-w-0 flex-1 rounded-full px-4 text-sm`}>
+                      className={`${inputClass} min-h-11 min-w-0 flex-1 px-4 text-sm`}>
                       <option value="root">No folder</option>
                       {vault.folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
                     </select>
@@ -264,7 +254,7 @@ const Popup: React.FC = () => {
               <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />
               <input type="search" aria-label="Search bookmarks" placeholder={`Search ${vault.bookmarks.length.toLocaleString('en')} bookmarks`}
                 value={query} onChange={e => setQuery(e.target.value)}
-                className="h-10 w-full rounded-full border border-line-strong bg-canvas pl-10 pr-4 text-sm text-ink placeholder:text-faint outline-none focus:border-ink/50 focus-visible:outline-none" />
+                className="h-10 w-full rounded-lg border border-line-strong bg-canvas pl-10 pr-4 text-sm text-ink placeholder:text-faint outline-none focus:border-jade/80 focus-visible:outline-none" />
             </div>
           </div>
 
@@ -280,7 +270,7 @@ const Popup: React.FC = () => {
               </ul>
             ) : (
               <div className="px-4 py-8 text-center">
-                <p className="font-serif text-2xl text-ink">Your vault is empty</p>
+                <p className="text-xl font-semibold tracking-tight text-ink">Your vault is empty</p>
                 <p className="mt-1 text-sm text-mute">Save this page, or import this browser’s bookmarks.</p>
                 <button onClick={() => setView('import')} className={`${btn.ghost} mt-4`}><Upload size={16} aria-hidden="true" /> Import bookmarks</button>
               </div>

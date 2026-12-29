@@ -45,10 +45,20 @@ const isNetworkError = (err: unknown) => err instanceof ApiError && err.status =
 export function withOfflineCache(api: Api): Api & { offline: () => boolean } {
   let offline = false;
 
+  // A fresh sign-in does not pass through me() again until the next reload.
+  // Associate the encrypted copy with the verified email on both entry paths.
+  function remember<T extends { email: string }>(account: T): T {
+    offline = false;
+    if (read()?.email !== account.email) write({ email: account.email, vault: null });
+    return account;
+  }
+
   return {
     ...api,
 
     offline: () => offline,
+    verifyCode: (...args) => api.verifyCode(...args).then(remember),
+    verifyLink: token => api.verifyLink(token).then(remember),
 
     async me() {
       try {
@@ -58,9 +68,7 @@ export function withOfflineCache(api: Api): Api & { offline: () => boolean } {
           clearOfflineCache();
           return null;
         }
-        const cached = read();
-        if (cached?.email !== me.email) write({ email: me.email, vault: null });
-        return me;
+        return remember(me);
       } catch (err) {
         const cached = read();
         if (isNetworkError(err) && cached) {

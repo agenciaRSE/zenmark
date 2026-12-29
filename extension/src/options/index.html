@@ -9,10 +9,10 @@
 <body class="min-h-dvh bg-canvas text-body">
   <main class="mx-auto w-full max-w-2xl px-6 py-14">
     <a href="https://zenmark.one/app" target="_blank" rel="noopener noreferrer" class="mb-10 inline-flex items-center gap-2.5 rounded-lg text-ink">
-      <svg viewBox="19 11 26 42" class="h-7 w-auto" aria-hidden="true"><path d="M21 11h11v33.5L19 53V13a2 2 0 0 1 2-2z" fill="#f4f1ea"/><path d="M32 11h11a2 2 0 0 1 2 2v40l-13-8.5z" fill="#8fdcb8"/></svg>
-      <span class="font-serif text-[1.6rem] leading-none">ZenMark</span>
+      <img src="/icons/mark.svg" width="64" height="80" alt="" class="h-7 w-auto">
+      <span class="text-2xl font-semibold tracking-[-0.05em] leading-none">ZenMark</span>
     </a>
-    <h1 class="font-serif text-5xl leading-tight text-ink">Settings</h1>
+    <h1 class="text-4xl font-semibold tracking-[-0.045em] leading-tight text-ink">Settings</h1>
     <p class="mt-2 text-mute">How the extension works with this browser.</p>
 
     <section class="mt-10 border-t border-line pt-8">
@@ -32,9 +32,9 @@
     <section class="border-t border-line pt-8">
       <h2 class="text-base font-medium text-ink">Account</h2>
       <p id="account" class="mt-1 text-sm text-mute">Not signed in.</p>
-      <div class="mt-4 flex flex-wrap gap-3">
-        <a href="https://zenmark.one/app" target="_blank" rel="noopener noreferrer" class="press inline-flex min-h-11 items-center rounded-full border border-line-strong px-5 font-medium text-ink hover:border-ink">Open ZenMark</a>
-        <button id="sign-out" type="button" hidden class="press inline-flex min-h-11 items-center rounded-full px-4 font-medium text-mute hover:text-ink">Sign out of the extension</button>
+      <div class="mt-4 flex flex-col gap-3 sm:flex-row">
+        <a href="https://zenmark.one/app" target="_blank" rel="noopener noreferrer" class="press inline-flex min-h-11 items-center justify-center rounded-lg bg-jade px-5 font-semibold text-[#062317] hover:bg-[#99f6ca]">Open ZenMark</a>
+        <button id="sign-out" type="button" hidden class="press inline-flex min-h-11 items-center justify-center rounded-lg px-4 font-medium text-mute hover:text-ink">Sign out of the extension</button>
       </div>
     </section>
 

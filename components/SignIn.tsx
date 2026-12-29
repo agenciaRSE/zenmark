@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Inbox, Mail } from 'lucide-react';
 import type { Api } from '../lib/api';
 import { AuthShell, AuthTitle, ErrorBox, Field, Spinner, btn } from './ui';
 
@@ -56,9 +56,9 @@ const SignIn: React.FC<SignInProps> = ({ api, onSignedIn, onBack }) => {
     <AuthShell action={<button onClick={back} className={btn.quiet}><ArrowLeft size={16} aria-hidden="true" />{step === 'code' ? 'Change email' : 'Back to site'}</button>}>
       {step === 'email' ? (
         <>
-          <AuthTitle title="Sign in to ZenMark">No password. We email you a link and an 8-digit code. New here? The same email creates your account.</AuthTitle>
+          <AuthTitle icon={Mail} title="Sign in to ZenMark">No password. We email you a link and an 8‑digit code. New here? The same email creates your account.</AuthTitle>
           {error && <ErrorBox message={error} />}
-          <form onSubmit={sendLink} className="space-y-4">
+          <form key="email" onSubmit={sendLink} className="space-y-4">
             <Field
               label="Email" type="email" required autoFocus autoComplete="email" inputMode="email"
               value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com"
@@ -66,31 +66,33 @@ const SignIn: React.FC<SignInProps> = ({ api, onSignedIn, onBack }) => {
             <button type="submit" disabled={loading} className={`${btn.primary} w-full`}>
               {loading && <Spinner />}
               {loading ? 'Sending…' : 'Email me a sign-in link'}
+              {!loading && <ArrowRight size={17} aria-hidden="true" />}
             </button>
           </form>
         </>
       ) : (
         <>
-          <AuthTitle title="Check your inbox">
-            We sent a link and a code to <span className="break-all text-ink">{email}</span>. Open the link on this device, or type the code here.
+          <AuthTitle icon={Inbox} title="Check your inbox">
+            We sent a link and a code to <span className="wrap-anywhere text-ink">{email}</span>. Open the link on this device, or type the code here.
           </AuthTitle>
           {error && <ErrorBox message={error} />}
-          <form onSubmit={verify} className="space-y-4">
+          <form key="code" onSubmit={verify} className="space-y-4">
             <Field
               label="8-digit code" required autoFocus autoComplete="one-time-code" inputMode="numeric"
               value={code} onChange={e => setCode(e.target.value.replace(/[^\d ]/g, '').slice(0, 9))}
-              className="text-center font-mono text-2xl tracking-[0.3em] tabular-nums" placeholder="1234 5678"
+              className="text-center font-mono text-2xl tracking-[0.22em] tabular-nums" placeholder="1234 5678"
               hint="The code expires in 15 minutes."
             />
             <button type="submit" disabled={loading || digits.length !== 8} className={`${btn.primary} w-full`}>
               {loading && <Spinner />}
               {loading ? 'Checking…' : 'Sign in'}
+              {!loading && <ArrowRight size={17} aria-hidden="true" />}
             </button>
           </form>
-          <p className="mt-6 text-sm text-mute" aria-live="polite">
+          <p className="mt-6 text-center text-sm text-mute" aria-live="polite">
             {resent ? 'Sent again. If it still isn’t there, check your spam folder.' : 'Didn’t get it?'}{' '}
             {!resent && (
-              <button onClick={async () => { await sendLink(); setResent(true); }} disabled={loading} className="rounded font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-jade">
+              <button onClick={async () => { await sendLink(); setResent(true); }} disabled={loading} className="rounded font-medium text-jade underline decoration-line-strong underline-offset-4 hover:decoration-jade">
                 Send it again
               </button>
             )}

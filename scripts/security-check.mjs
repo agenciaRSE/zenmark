@@ -21,7 +21,7 @@ try {
 
   await writeFile(
     entry,
-    ['lib/security.ts', 'lib/vault-sync.ts']
+    ['lib/security.ts', 'lib/vault-sync.ts', 'lib/vault-saves.ts', 'lib/offline-cache.ts', 'lib/api.ts']
       .map(file => `export * from ${JSON.stringify(path.resolve(file))};\n`)
       .join('')
   );

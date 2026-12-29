@@ -7,7 +7,8 @@ import {
 import { sanitizeString, sanitizeUrl, parseNetscapeHTML, generateNetscapeHTML } from '../lib/security';
 import ImportModal from './ImportModal';
 import { mergeImport } from '../lib/vault-sync';
-import { BrandMark, Field, Modal, Toast, btn, inputClass } from './ui';
+import type { SaveStatus } from '../lib/vault-saves';
+import { BrandLogo, Field, Modal, Monogram, Toast, btn, hostOf, inputClass } from './ui';
 
 interface DashboardProps {
   user: User;
@@ -19,28 +20,14 @@ interface DashboardProps {
   setBookmarks: React.Dispatch<React.SetStateAction<Bookmark[]>>;
   folders: Folder[];
   setFolders: React.Dispatch<React.SetStateAction<Folder[]>>;
-  isSyncing?: boolean;
+  syncStatus: SaveStatus;
   /** A page shared to the installed app (Web Share Target), waiting to be saved. */
   share?: { title: string; url: string } | null;
   onShareHandled?: () => void;
 }
 
-const hostOf = (url: string) => {
-  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
-};
 const clip = (text: string, max = 40) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
-
-/**
- * A bookmark's icon, drawn from its site name on this device.
- * Fetching real favicons would hand a third party the list of sites in a vault
- * that is otherwise end-to-end encrypted.
- */
-const Monogram: React.FC<{ url: string }> = ({ url }) => (
-  <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-raised-2 text-[13px] font-semibold uppercase text-ink">
-    {hostOf(url).charAt(0) || '·'}
-  </span>
-);
 
 /** Every folder under `id`, including itself. */
 const subtreeOf = (folders: Folder[], id: string): Set<string> => {
@@ -84,7 +71,7 @@ const PassphraseForm: React.FC<{ onSubmit: (p: string) => Promise<void> }> = ({ 
         hint={short ? `${10 - value.length} more characters.` : 'At least 10 characters.'} hintTone={short ? 'warn' : 'mute'} />
       <Field label="Repeat new passphrase" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)}
         hint={mismatch ? 'The two passphrases do not match yet.' : error || undefined} hintTone="warn" />
-      <button type="submit" disabled={busy || value.length < 10 || value !== confirm} className={btn.primary}>
+      <button type="submit" disabled={busy || value.length < 10 || value !== confirm} className={`${btn.primary} max-md:w-full`}>
         {busy ? 'Saving…' : 'Change passphrase'}
       </button>
     </form>
@@ -113,7 +100,7 @@ const DeleteAccount: React.FC<{ email: string; onDelete: (email: string) => Prom
             setBusy(false);
           }
         }}
-        className={btn.danger}
+        className={`${btn.danger} max-md:w-full`}
       >
         {busy ? 'Deleting…' : 'Delete my account and vault'}
       </button>
@@ -124,7 +111,7 @@ const DeleteAccount: React.FC<{ email: string; onDelete: (email: string) => Prom
 const SettingsSection: React.FC<{ title: string; description: string; children: React.ReactNode; tone?: 'danger' }> = ({ title, description, children, tone }) => (
   <section className="grid gap-6 border-t border-line py-10 first:border-t-0 first:pt-0 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-10">
     <div>
-      <h2 className={`font-serif text-2xl leading-tight ${tone === 'danger' ? 'text-danger' : 'text-ink'}`}>{title}</h2>
+      <h2 className={`text-xl font-semibold tracking-[-0.03em] leading-tight ${tone === 'danger' ? 'text-danger' : 'text-ink'}`}>{title}</h2>
       <p className="mt-2 text-sm text-mute text-pretty">{description}</p>
     </div>
     <div className="min-w-0">{children}</div>
@@ -134,7 +121,7 @@ const SettingsSection: React.FC<{ title: string; description: string; children: 
 type Undo = { message: string; undo?: () => void } | null;
 
 const Dashboard: React.FC<DashboardProps> = ({
-  user, onLogout, onLock, onChangePassphrase, onDeleteAccount, bookmarks, setBookmarks, folders, setFolders, isSyncing,
+  user, onLogout, onLock, onChangePassphrase, onDeleteAccount, bookmarks, setBookmarks, folders, setFolders, syncStatus,
   share, onShareHandled,
 }) => {
   const [activeFolderId, setActiveFolderId] = useState<string>('root');
@@ -146,6 +133,10 @@ const Dashboard: React.FC<DashboardProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const mobileSearchRef = useRef<HTMLInputElement>(null);
+  const openMenuRef = useRef<HTMLButtonElement>(null);
+  const closeMenuRef = useRef<HTMLButtonElement>(null);
+  const paneRef = useRef<HTMLDivElement>(null);
   const [importContent, setImportContent] = useState<string | null>(null);
 
   // One dialog at a time: add, edit or new folder.
@@ -172,15 +163,42 @@ const Dashboard: React.FC<DashboardProps> = ({
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // "/" jumps to search, as in most list apps.
+  useEffect(() => {
+    if (!navOpen) return;
+    const frame = requestAnimationFrame(() => closeMenuRef.current?.focus({ preventScroll: true }));
+    const desktop = matchMedia('(min-width: 64rem)');
+    const onResize = () => { if (desktop.matches) setNavOpen(false); };
+    desktop.addEventListener('change', onResize);
+    return () => {
+      cancelAnimationFrame(frame);
+      desktop.removeEventListener('change', onResize);
+      openMenuRef.current?.focus({ preventScroll: true });
+    };
+  }, [navOpen]);
+
+  useEffect(() => {
+    paneRef.current?.scrollTo(0, 0);
+  }, [view, activeFolderId]);
+
+  // Wait for the search field to mount when coming from settings.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (dialog || importContent !== null || document.querySelector('dialog[open]')) return;
+      if (e.key === 'Escape' && navOpen) setNavOpen(false);
       const typing = (e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable]');
-      if (e.key === '/' && !typing && !dialog) { e.preventDefault(); setView('vault'); searchRef.current?.focus(); }
+      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        setNavOpen(false);
+        setView('vault');
+        requestAnimationFrame(() => {
+          const field = searchRef.current?.offsetWidth ? searchRef.current : mobileSearchRef.current;
+          field?.focus();
+        });
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dialog]);
+  }, [dialog, importContent, navOpen]);
 
   const countIn = useMemo(() => {
     const counts = new Map<string, number>();
@@ -312,7 +330,7 @@ const Dashboard: React.FC<DashboardProps> = ({
   };
 
   const navItem = (active: boolean) =>
-    `press flex w-full min-h-10 items-center gap-3 rounded-lg px-3 text-left text-sm ${active ? 'bg-ink/[0.07] text-ink' : 'text-mute hover:bg-ink/[0.04] hover:text-ink'}`;
+    `press flex w-full min-h-11 items-center gap-3 rounded-lg px-3 text-left text-sm ${active ? 'bg-jade/[0.09] font-medium text-jade' : 'text-body hover:bg-ink/[0.04] hover:text-ink'}`;
 
   const folderNode = (folder: Folder, level: number): React.ReactNode => {
     const children = folders.filter(f => f.parentId === folder.id);
@@ -347,18 +365,15 @@ const Dashboard: React.FC<DashboardProps> = ({
 
   return (
     <div className="relative flex h-dvh overflow-hidden bg-canvas text-body">
-      {navOpen && <div className="enter-fade fixed inset-0 z-40 bg-black/60 lg:hidden" onClick={() => setNavOpen(false)} aria-hidden="true" />}
+      {navOpen && <div className="enter-fade fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden" onClick={() => setNavOpen(false)} aria-hidden="true" />}
 
       <aside
-        aria-label="Library"
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-line bg-[#10100f] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:static lg:w-64 lg:translate-x-0 ${navOpen ? 'translate-x-0' : '-translate-x-full'}`}
+        id="library-nav" aria-label="Library"
+        className={`drawer fixed inset-y-0 left-0 z-50 flex w-72 max-w-[90%] flex-col border-r border-line bg-raised lg:visible lg:static lg:w-64 lg:translate-x-0 ${navOpen ? 'translate-x-0' : 'invisible -translate-x-full'}`}
       >
-        <div className="flex h-16 items-center justify-between px-5">
-          <a href="/" className="flex items-center gap-2.5 rounded-lg text-ink">
-            <BrandMark />
-            <span className="font-serif text-[1.4rem] leading-none">ZenMark</span>
-          </a>
-          <button onClick={() => setNavOpen(false)} aria-label="Close menu" className={`${btn.icon} lg:hidden`}><X size={18} /></button>
+        <div className="flex h-16 shrink-0 items-center justify-between px-5 sm:h-[4.75rem]">
+          <a href="/" className="rounded-lg"><BrandLogo /></a>
+          <button ref={closeMenuRef} onClick={() => setNavOpen(false)} aria-label="Close menu" className={`${btn.icon} lg:hidden`}><X size={18} /></button>
         </div>
 
         <nav className="pane flex-1 overflow-y-auto px-3 pb-4">
@@ -370,7 +385,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           </button>
 
           <div className="mb-1 mt-6 flex items-center justify-between pl-3 pr-1">
-            <h2 className="text-xs font-medium text-faint">Folders</h2>
+            <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-faint">Folders</h2>
             <button onClick={() => setDialog({ kind: 'new-folder', name: '' })} aria-label="New folder" className={`${btn.icon} size-8`}><Plus size={16} /></button>
           </div>
           {folders.some(f => !f.parentId || f.parentId === 'root') ? (
@@ -380,70 +395,72 @@ const Dashboard: React.FC<DashboardProps> = ({
           )}
         </nav>
 
-        <div className="space-y-0.5 border-t border-line p-3">
+        <div className="space-y-0.5 border-t border-line p-3 pb-5">
           <button onClick={() => { setView('settings'); setNavOpen(false); }} aria-current={view === 'settings' ? 'page' : undefined} className={navItem(view === 'settings')}>
             <Settings size={16} aria-hidden="true" /> Settings
           </button>
           <button onClick={onLock} className={navItem(false)}><Lock size={16} aria-hidden="true" /> Lock vault</button>
           <button onClick={onLogout} className={navItem(false)}><LogOut size={16} aria-hidden="true" /> Sign out</button>
           <p className="flex items-center gap-2 px-3 pt-2 text-xs text-faint" aria-live="polite">
-            <span className={`size-1.5 rounded-full ${isSyncing ? 'animate-pulse bg-[#f0c27a]' : 'bg-jade'}`} aria-hidden="true" />
-            {isSyncing ? 'Encrypting and saving…' : 'Encrypted and saved'}
+            <span className={`size-1.5 rounded-full ${syncStatus === 'saving' ? 'animate-pulse bg-[#f0c27a]' : syncStatus === 'unsaved' ? 'bg-danger' : 'bg-jade'}`} aria-hidden="true" />
+            {syncStatus === 'saving' ? 'Encrypting and saving…' : syncStatus === 'unsaved' ? 'Unsaved changes' : 'Encrypted and saved'}
           </p>
         </div>
       </aside>
 
-      <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 shrink-0 items-center gap-3 border-b border-line px-4 sm:px-6 lg:px-10">
-          <button onClick={() => setNavOpen(true)} aria-label="Open menu" className={`${btn.icon} -ml-2 lg:hidden`}><Menu size={20} /></button>
-          <div className="min-w-0 flex-1">
-            {view === 'vault' && !q && trail.length > 0 && (
-              <nav aria-label="Folder path" className="hidden truncate text-xs text-faint sm:block">
-                <button onClick={() => go('root')} className="rounded hover:text-ink">All bookmarks</button>
-                {trail.slice(0, -1).map(f => (
-                  <React.Fragment key={f.id}> <span aria-hidden="true">/</span> <button onClick={() => go(f.id)} className="rounded hover:text-ink">{f.name}</button></React.Fragment>
-                ))}
-              </nav>
+      <main inert={navOpen} className="flex min-w-0 flex-1 flex-col">
+        <header className="shrink-0 overflow-hidden border-b border-line [scrollbar-width:thin] [scrollbar-gutter:stable_both-edges]">
+          <div className="vault-wrap flex h-16 items-center gap-3 sm:h-[4.75rem] sm:gap-4">
+            <button ref={openMenuRef} onClick={() => setNavOpen(true)} aria-label="Open menu" aria-controls="library-nav" aria-expanded={navOpen} className={`${btn.icon} -ml-2 lg:hidden`}><Menu size={20} /></button>
+            <div className="min-w-0 flex-1">
+              {view === 'vault' && !q && trail.length > 0 && (
+                <nav aria-label="Folder path" className="hidden truncate text-xs text-faint sm:block">
+                  <button onClick={() => go('root')} className="rounded hover:text-ink">All bookmarks</button>
+                  {trail.slice(0, -1).map(f => (
+                    <React.Fragment key={f.id}> <span aria-hidden="true">/</span> <button onClick={() => go(f.id)} className="rounded hover:text-ink">{f.name}</button></React.Fragment>
+                  ))}
+                </nav>
+              )}
+              <h1 className="truncate text-xl font-semibold leading-tight tracking-[-0.04em] text-ink sm:text-2xl">{title}</h1>
+            </div>
+            {view === 'vault' && (
+              <>
+                <div className="relative hidden md:block">
+                  <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />
+                  <input
+                    ref={searchRef} type="search" aria-label="Search bookmarks" placeholder="Search"
+                    value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Escape') { setSearchQuery(''); e.currentTarget.blur(); } }}
+                    className="h-11 w-[clamp(12rem,23vw,21rem)] rounded-lg border border-line-strong bg-raised pl-10 pr-10 text-sm text-ink placeholder:text-faint outline-none transition-colors focus:border-jade/80 focus:ring-3 focus:ring-jade/10 focus-visible:outline-none"
+                  />
+                  {!searchQuery && <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-line-strong px-1.5 font-mono text-[11px] text-faint">/</kbd>}
+                </div>
+                <button
+                  onClick={() => setDialog({ kind: 'add', title: '', url: '', folderId: q ? 'root' : activeFolderId })}
+                  aria-label="Add bookmark" className={`${btn.primary} shrink-0 max-sm:size-11 max-sm:px-0`}
+                >
+                  <Plus size={18} aria-hidden="true" /><span className="max-sm:hidden">Add bookmark</span>
+                </button>
+              </>
             )}
-            <h1 className="truncate font-serif text-[1.75rem] leading-none text-ink">{title}</h1>
           </div>
-          {view === 'vault' && (
-            <>
-              <div className="relative hidden md:block">
-                <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />
-                <input
-                  ref={searchRef} type="search" aria-label="Search bookmarks" placeholder="Search"
-                  value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Escape') { setSearchQuery(''); e.currentTarget.blur(); } }}
-                  className="h-10 w-64 rounded-full border border-line-strong bg-canvas pl-10 pr-10 text-sm text-ink placeholder:text-faint outline-none transition-[border-color,width] focus:w-80 focus:border-ink/50 focus-visible:outline-none"
-                />
-                {!searchQuery && <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-line-strong px-1.5 font-mono text-[11px] text-faint">/</kbd>}
-              </div>
-              <button onClick={() => setDialog({ kind: 'add', title: '', url: '', folderId: q ? 'root' : activeFolderId })} className={`${btn.primary} max-sm:hidden`}>
-                <Plus size={16} aria-hidden="true" /> Add bookmark
-              </button>
-              <button onClick={() => setDialog({ kind: 'add', title: '', url: '', folderId: q ? 'root' : activeFolderId })} aria-label="Add bookmark"
-                className="press inline-flex size-10 items-center justify-center rounded-full bg-ink text-canvas sm:hidden">
-                <Plus size={18} />
-              </button>
-            </>
-          )}
         </header>
 
-        <div className="pane flex-1 overflow-y-auto">
-          <div className="w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
+        <div ref={paneRef} className="pane flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
+          <div className="vault-wrap py-5 sm:py-8 lg:py-10">
             {view === 'vault' && (
               <div className="relative mb-6 md:hidden">
                 <Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />
-                <input type="search" aria-label="Search bookmarks" placeholder="Search bookmarks" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-                  className={`${inputClass} rounded-full pl-11`} />
+                <input ref={mobileSearchRef} type="search" aria-label="Search bookmarks" placeholder="Search bookmarks" onKeyDown={e => { if (e.key === 'Escape') { setSearchQuery(''); e.currentTarget.blur(); } }}
+                  value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+                  className={`${inputClass} pl-11`} />
               </div>
             )}
 
             {view === 'vault' && empty && (
-              <div className="enter mx-auto max-w-md py-10 text-center sm:py-16">
-                <BrandMark className="mx-auto mb-6 h-12 w-auto" />
-                <h2 className="font-serif text-4xl leading-tight text-ink">Your vault is ready</h2>
+              <div className="enter mx-auto max-w-md pb-10 text-center sm:py-6">
+                <img src="/vault.webp" width="1254" height="1254" alt="" className="vault-illustration mx-auto mb-3 w-40 sm:w-52" />
+                <h2 className="text-3xl font-semibold leading-tight tracking-[-0.045em] text-ink">Your vault is ready</h2>
                 <p className="mt-3 text-mute text-pretty">Everything you add is encrypted on this device before it is saved. Start with one link, or bring the bookmarks you already have.</p>
                 <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
                   <button onClick={() => setDialog({ kind: 'add', title: '', url: '', folderId: 'root' })} className={btn.primary}><Plus size={16} aria-hidden="true" /> Add a bookmark</button>
@@ -457,7 +474,7 @@ const Dashboard: React.FC<DashboardProps> = ({
 
             {view === 'vault' && !empty && nothingHere && (
               <div className="py-16 text-center">
-                <p className="font-serif text-3xl text-ink">{q ? `Nothing matches “${clip(searchQuery.trim(), 30)}”` : 'This folder is empty'}</p>
+                <p className="wrap-anywhere text-2xl font-semibold tracking-[-0.035em] text-ink">{q ? `Nothing matches “${clip(searchQuery.trim(), 30)}”` : 'This folder is empty'}</p>
                 <p className="mt-2 text-sm text-mute">{q ? 'Search looks at titles and addresses.' : 'Add a bookmark here, or move one in by editing it.'}</p>
                 {q && <button onClick={() => setSearchQuery('')} className={`${btn.ghost} mt-6`}>Clear search</button>}
               </div>
@@ -469,9 +486,9 @@ const Dashboard: React.FC<DashboardProps> = ({
                 <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                   {foldersInView.map(folder => (
                     <li key={folder.id} className="group relative flex items-center gap-3 rounded-xl border border-line bg-raised px-3 py-2.5 transition-colors hover:border-line-strong">
-                      <FolderIcon size={18} className="ml-1 shrink-0 text-mute" aria-hidden="true" />
+                      <FolderIcon size={18} className="ml-1 shrink-0 text-jade" aria-hidden="true" />
                       <button onClick={() => go(folder.id)} className="min-w-0 flex-1 text-left before:absolute before:inset-0 before:rounded-xl before:content-['']">
-                        <span className="block truncate text-sm font-medium text-ink">{folder.name}</span>
+                        <span className="block text-sm font-medium text-ink max-sm:line-clamp-2 max-sm:wrap-anywhere sm:truncate">{folder.name}</span>
                         <span className="block text-xs text-faint">{plural(countIn.get(folder.id) || 0, 'bookmark')}</span>
                       </button>
                       <div className={`relative ${rowActions}`}>
@@ -491,10 +508,10 @@ const Dashboard: React.FC<DashboardProps> = ({
                 </div>
                 <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-raised">
                   {bookmarksInView.map(b => (
-                    <li key={b.id} className="group relative flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-ink/[0.03] sm:px-4">
+                    <li key={b.id} className="group relative flex items-center gap-3 px-3 py-3 transition-colors hover:bg-ink/[0.03] sm:px-4">
                       <Monogram url={b.url} />
                       <a href={b.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 before:absolute before:inset-0 before:content-[''] focus-visible:outline-none focus-visible:before:outline focus-visible:before:outline-2 focus-visible:before:-outline-offset-2 focus-visible:before:outline-jade">
-                        <span className="block truncate text-[15px] font-medium text-ink">{b.title}</span>
+                        <span className="block text-[15px] font-medium text-ink max-sm:line-clamp-2 max-sm:wrap-anywhere sm:truncate">{b.title}</span>
                         <span className="block truncate font-mono text-xs text-faint">
                           {hostOf(b.url) || b.url}
                           {q && folderById.get(b.folderId) && <span className="font-sans"> · in {folderById.get(b.folderId)!.name}</span>}
@@ -511,20 +528,20 @@ const Dashboard: React.FC<DashboardProps> = ({
             )}
 
             {view === 'settings' && (
-              <div className="max-w-3xl">
+              <div className="max-w-4xl">
                 <SettingsSection title="Account" description="You sign in with a link or a code sent to this address. There is no account password.">
-                  <p className="break-all rounded-xl border border-line bg-raised px-4 py-3 font-mono text-sm text-ink">{user.email}</p>
+                  <p className="wrap-anywhere rounded-xl border border-line bg-raised px-4 py-3 font-mono text-sm text-ink">{user.email}</p>
                 </SettingsSection>
-                <SettingsSection title="Vault passphrase" description="Your bookmarks are re-wrapped with the new passphrase on this device. Your recovery key keeps working.">
+                <SettingsSection title="Vault passphrase" description="Your new passphrase protects the vault key on this device. Your recovery key keeps working.">
                   <PassphraseForm onSubmit={onChangePassphrase} />
                 </SettingsSection>
                 <SettingsSection title="Import and export" description="Bring an HTML bookmarks file from any browser, or download yours in the same format.">
-                  <div className="flex flex-wrap gap-3">
+                  <div className="flex flex-col gap-3 md:flex-row md:flex-wrap">
                     <button onClick={() => fileInputRef.current?.click()} className={btn.ghost}><Upload size={16} aria-hidden="true" /> Import a file</button>
                     <button onClick={handleExport} disabled={empty} className={btn.ghost}><Download size={16} aria-hidden="true" /> Export {plural(bookmarks.length, 'bookmark')}</button>
                   </div>
-                  <p className="mt-4 flex items-center gap-2 text-sm text-mute">
-                    <Puzzle size={15} aria-hidden="true" /> Using Chrome, Brave or Edge? <a href="/apps/browser-extension" className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-jade">Get the extension</a>
+                  <p className="mt-4 text-pretty text-sm text-mute">
+                    <Puzzle size={15} className="mr-1 inline-block align-text-bottom" aria-hidden="true" /> Using Chrome, Brave or Edge? <a href="/apps/browser-extension" className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-jade">Get the extension</a>
                   </p>
                 </SettingsSection>
                 <SettingsSection tone="danger" title="Delete account" description="Erases your account and encrypted vault for good. Export your bookmarks first if you want to keep them.">
@@ -551,7 +568,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                 <Field label="Address" inputMode="url" required autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="example.com/page"
                   value={dialog.url} onChange={e => setDialog({ ...dialog, url: e.target.value })}
                   hint={dialog.url.trim() && !sanitizeUrl(dialog.url) ? 'That doesn’t look like a web address.' : undefined} hintTone="warn" />
-                <Field label="Name" placeholder={hostOf(dialog.url) || 'Optional: the site name is used if empty'}
+                <Field label="Name" placeholder={hostOf(dialog.url) || 'Site name if left blank'}
                   value={dialog.title} onChange={e => setDialog({ ...dialog, title: e.target.value })} />
               </>
             )}
@@ -559,7 +576,7 @@ const Dashboard: React.FC<DashboardProps> = ({
               <div>
                 <label htmlFor="add-folder" className="mb-2 block text-sm font-medium text-ink">Folder</label>
                 <select id="add-folder" value={dialog.folderId} onChange={e => setDialog({ ...dialog, folderId: e.target.value })} className={`${inputClass} appearance-none bg-[length:16px] bg-[right_1rem_center] bg-no-repeat pr-10`}
-                  style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a29e95' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }}>
+                  style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23989fa3' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }}>
                   <option value="root">No folder</option>
                   {folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
                 </select>

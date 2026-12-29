@@ -52,8 +52,10 @@ function serviceWorker(): Plugin {
     apply: 'build',
     generateBundle(_options, bundle) {
       const files = Object.keys(bundle).filter(f => f.startsWith('assets/')).map(f => `/${f}`).sort();
-      const icons = ['/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon.svg'];
-      const precache = [...files, ...icons];
+      const precache = [
+        ...files, '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon.svg',
+        '/logo.svg', '/icons/mark.svg', '/vault.webp',
+      ];
       const version = crypto.createHash('sha256').update(precache.join(',')).digest('hex').slice(0, 12);
       const source = fs.readFileSync(path.resolve(__dirname, 'pwa/sw.js'), 'utf8')
         .replace('__VERSION__', version)
