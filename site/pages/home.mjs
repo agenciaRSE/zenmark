@@ -1,22 +1,75 @@
+import { readFileSync } from 'node:fs';
 import { figure as press } from '../figures/cipher-press.mjs';
-import { cta, faq, cards, ctaBand, APPS, GUIDES, ORIGIN } from '../lib.mjs';
+import {
+  ArrowRight, ArrowRightLeft, BookmarkCheck, CircleCheck, CirclePlay, Compass, FileDown, Fingerprint,
+  History, KeyRound, Laptop, LockKeyhole, MailCheck, Monitor, MonitorSmartphone, MonitorUp, Server,
+  Share, ShieldCheck, Smartphone, WifiOff
+} from 'lucide-react';
+import { brandIcon, icon } from '../icons.mjs';
+import { cta, faq, esc, ctaBand, APPS, GUIDES, ORIGIN } from '../lib.mjs';
+import { rows } from '../figures/samples.mjs';
 
-const rows = [
-  ['G', 'Pull requests · zenmark', 'github.com/pulls', 'p7Qx0LmV2c9Rk1tYw8NfJbE3sZhUa6oDiG4yTq'],
-  ['M', 'Flat in Lisbon, second option', 'idealista.pt/imovel/3381…', 'Hc2vW9eKr5uQjXo1LgN8mZp0tYbFs3aEdR7yVi'],
-  ['C', 'Workers limits and pricing', 'developers.cloudflare.com/workers', 'Zk4nT1wQ8sGyBf6oPj3cLx0aVrM9uHe2DdN5qK'],
-  ['R', 'Sourdough, 70% hydration', 'theperfectloaf.com/beginners…', 'Ue8bY3pLm0vQz6kTr1aGs9wJcX4nHf7oEiD2tB']
-];
+// The text and the sample ciphertext are visible even when scripts are disabled.
+const ledger = `<section class="wrap comparison" id="how-it-works" aria-label="The same bookmarks on your device and in encrypted storage">
+<div class="ledger">
+  <div class="ledger-panel device">
+    <div class="ledger-label">${icon(Monitor, 19)}<h2>What you see</h2><span>Your device</span></div>
+    <ol>${rows.map(([letter, title, url]) => `<li><span class="monogram" aria-hidden="true">${letter}</span>
+      <span class="row-text"><span>${title}</span><span class="row-url">${url}</span></span></li>`).join('')}</ol>
+  </div>
+  <div class="seal" aria-hidden="true">
+    <svg class="traces" viewBox="0 0 170 256" preserveAspectRatio="none" fill="none">
+      ${rows.map((_, i) => {
+        const y = 32 + 64 * i;
+        const line = `M0 ${y} H16 C61 ${y} 37 128 85 128 S109 ${y} 154 ${y} H170`;
+        return `<g><path d="${line}"/><path class="pulse" d="${line}" pathLength="100"/></g>`;
+      }).join('')}
+    </svg>
+    <span>${icon(LockKeyhole, 23)}</span>
+  </div>
+  <div class="ledger-panel server">
+    <div class="ledger-label">${icon(Server, 19)}<h2>What we store</h2><span>AES-256-GCM</span></div>
+    <ol aria-label="Sample ciphertext">${rows.map(([, , , cipher]) =>
+      `<li>${icon(LockKeyhole, 15)}<span class="cipher">${cipher}…</span></li>`).join('')}</ol>
+  </div>
+</div>
+<p class="ledger-foot">Encryption happens in your browser, with a key made from your passphrase. <strong>The passphrase never reaches us</strong>, so neither do your bookmarks.</p>
+</section>`;
 
-const ledger = `<div class="ledger" role="group" aria-label="The same four bookmarks, as you see them and as our server stores them">
-<div class="ledger-col"><div class="ledger-label"><b>What you see</b><span>your device</span></div><ol>
-${rows.map(([f, t, u]) => `<li><span class="fav" aria-hidden="true">${f}</span><span class="row-text"><span class="row-title">${t}</span><span class="row-url">${u}</span></span></li>`).join('')}
-</ol></div>
-<div class="ledger-col store"><div class="ledger-label"><b>What we store</b><span>AES-256-GCM</span></div><ol>
-${rows.map(r => `<li><span class="cipher">${r[3]}…</span></li>`).join('')}
-</ol></div>
-<div class="ledger-foot">Encryption happens in your browser, with a key made from your passphrase. <strong>The passphrase never reaches us</strong>, so neither do your bookmarks.</div>
+// The small illustrations use the same local marks as the platform list.
+const imports = `<div class="step-art import-art" aria-hidden="true">
+  <span>${brandIcon('chrome')}</span><span>${brandIcon('firefox')}</span><span>${brandIcon('brave')}</span>
 </div>`;
+const passphrase = `<div class="step-art key-art" aria-hidden="true">
+  <div>${icon(KeyRound, 18)}<span>••••••••</span>${icon(CircleCheck, 17)}</div>
+</div>`;
+const devices = `<div class="step-art devices-art" aria-hidden="true">
+  <span>${icon(BookmarkCheck, 28)}</span><span>${icon(BookmarkCheck, 17)}</span>
+</div>`;
+
+const more = label => `<span class="more">${label} ${icon(ArrowRight, 16)}</span>`;
+
+const platforms = {
+  '/apps/android': brandIcon('android', 30),
+  '/apps/iphone': brandIcon('apple', 25),
+  '/apps/browser-extension': brandIcon('chrome', 26),
+  '/apps/firefox': brandIcon('firefox', 27),
+  '/apps/safari': icon(Compass, 29)
+};
+
+const apps = APPS.map(([href, title, text]) => `
+  <a class="platform" href="${href}">
+    <span class="platform-logo">${platforms[href]}</span>
+    <div><h3>${esc(title)}</h3><p>${esc(text)}</p></div>
+    ${more('Set up')}
+  </a>`).join('');
+
+const guideIcons = [ArrowRightLeft, FileDown, MonitorUp, History];
+const guides = GUIDES.map(([href, title, text], i) => `
+  <a class="guide" href="${href}">
+    ${icon(guideIcons[i], 24)}
+    <div><h3>${esc(title)}</h3><p>${esc(text)}</p>${more('Read')}</div>
+  </a>`).join('');
 
 const questions = faq([
   ['Is ZenMark free?', '<p>Yes. There is no paid plan, no ads and no tracking. ZenMark is open source (AGPL-3.0) and the full code is public <a href="https://github.com/agenciaRSE/zenmark">on GitHub</a>, so anyone can check what the app does with their data.</p>'],
@@ -46,21 +99,27 @@ export default {
     },
     questions.schema
   ],
-  scripts: [press.script],
+  scripts: [readFileSync(new URL('../home.js', import.meta.url), 'utf8'), press.script],
   body: `
-<section class="hero"><div class="wrap hero-split">
-<div class="hero-copy">
-<p class="eyebrow">Encrypted bookmark manager</p>
-<h1>Your bookmarks on every browser. <em>Readable only by you.</em></h1>
-<p class="lead">ZenMark keeps one library of bookmarks that opens in any browser and on any phone, including the ones that can&rsquo;t run extensions. It is encrypted on your device before it leaves, so our server holds ciphertext and nothing else.</p>
-<div class="hero-actions">${cta()}${cta('How the encryption works', '/security', 'ghost')}</div>
-<p class="hero-note">Free. No password to sign in: we email you a link.</p>
+<section class="hero">
+<div class="wrap hero-split">
+  <div class="hero-copy">
+    <p class="product-label">${icon(ShieldCheck, 16)} Encrypted bookmark manager</p>
+    <h1>Your bookmarks <span>on every browser.</span> <em>Readable only by you.</em></h1>
+    <p class="lead">ZenMark keeps one library of bookmarks that opens in any browser and on any phone, including the ones that can&rsquo;t run extensions. It is encrypted on your device before it leaves, so our server holds ciphertext and nothing else.</p>
+    <div class="hero-actions">${cta()}${cta(icon(CirclePlay, 18) + 'How the encryption works', '#encryption', 'ghost')}</div>
+    <p class="hero-note">Free. No password to sign in: we email you a link.</p>
+  </div>
+  <div class="vault-art" aria-hidden="true">
+    <img src="/vault.webp" width="1254" height="1254" fetchpriority="high" alt="">
+  </div>
 </div>
+</section>
+
 ${ledger}
-</div></section>
 
 <section class="section"><div class="wrap story">
-<blockquote>It started with a bookmark saved on the laptop and needed on a phone that <em>couldn&rsquo;t reach it.</em></blockquote>
+<blockquote><span class="story-symbol" aria-hidden="true">${icon(Laptop, 24)}<i></i>${icon(LockKeyhole, 15)}<i></i>${icon(Smartphone, 21)}</span>It started with a bookmark saved on the laptop and needed on a phone that <em>couldn&rsquo;t reach it.</em></blockquote>
 <div>
 <p>Brave on the desktop had the link. Brave on the phone had no extensions and no way to get it. Browser sync only works when every device runs the same browser and you trust that company with the whole list.</p>
 <p>Most people don&rsquo;t live like that. You use Chrome at work, Firefox at home, Safari on the iPhone, and your bookmarks end up scattered across three accounts. ZenMark fixes that with a boring, solid idea: keep the bookmarks in one place, encrypt them properly, and make that place open anywhere a web page opens.</p>
@@ -68,40 +127,45 @@ ${ledger}
 </div>
 </div></section>
 
-<section class="section"><div class="wrap">
-<div class="section-head"><p class="eyebrow">Under the hood</p><h2>Sealed on your device, <em>before</em> it travels.</h2><p>Every bookmark is encrypted in your browser with a key only your passphrase can make. What reaches our server is already sealed, and it stays that way.</p></div>
+<section class="section" id="encryption"><div class="wrap encryption">
+<div class="section-head">
+  <p class="kicker">Under the hood</p>
+  <h2>Sealed on your device, <em>before it travels.</em></h2>
+  <p>Every bookmark is encrypted in your browser with a key only your passphrase can make. What reaches our server is already sealed, and it stays that way.</p>
+  <a class="text-link" href="/security">How the encryption works ${icon(ArrowRight, 17)}</a>
+</div>
 <div class="iso figure-wrap">${press.html}</div>
 </div></section>
 
 <section class="section"><div class="wrap">
-<div class="section-head"><h2>Set it up once. Then <em>forget</em> about it.</h2></div>
+<div class="section-head"><h2>Set it up once. <em>Then forget about it.</em></h2></div>
 <ol class="steps">
-<li><h3>Bring your bookmarks</h3><p>The extension for Chrome, Brave and Edge imports every folder in one click. From Firefox or Safari, export one HTML file and drop it in.</p></li>
-<li><h3>Choose a passphrase</h3><p>It turns into your encryption key on your device, through 600,000 rounds of PBKDF2. You also get a recovery key, shown once.</p></li>
-<li><h3>Open it anywhere</h3><p>Go to zenmark.one on any browser, or add it to your phone&rsquo;s home screen. It keeps working offline with the last copy you opened.</p></li>
+<li>${imports}<h3>Bring your bookmarks</h3><p>The extension for Chrome, Brave and Edge imports every folder in one click. From Firefox or Safari, export one HTML file and drop it in.</p></li>
+<li>${passphrase}<h3>Choose a passphrase</h3><p>It turns into your encryption key on your device, through 600,000 rounds of PBKDF2. You also get a recovery key, shown once.</p></li>
+<li>${devices}<h3>Open it anywhere</h3><p>Go to zenmark.one on any browser, or add it to your phone&rsquo;s home screen. It keeps working offline with the last copy you opened.</p></li>
 </ol>
 </div></section>
 
 <section class="section"><div class="wrap">
-<div class="section-head"><h2>Small on purpose. <em>Solid</em> where it counts.</h2></div>
-<div class="grid">
-<div><span class="tag">Phone</span><h3>Share to ZenMark</h3><p>On Android, install it and it shows up in the share menu. Send a link from YouTube, Reddit or any app and it lands in your library.</p></div>
-<div><span class="tag">Offline</span><h3>Opens without signal</h3><p>The last encrypted copy stays on the device, so you can unlock and browse your bookmarks on a plane.</p></div>
-<div><span class="tag">Sign-in</span><h3>No password to steal</h3><p>You sign in with a link or an 8-digit code sent by email. Your passphrase only unlocks the vault and never leaves the device.</p></div>
-<div><span class="tag">Devices</span><h3>Two devices, no lost edits</h3><p>Edit on the laptop and the phone at the same time. ZenMark merges both changes instead of letting the last save win.</p></div>
-<div><span class="tag">Privacy</span><h3>No favicon leaks</h3><p>Icons are drawn from the site&rsquo;s name on your device. Fetching them from a favicon service would hand someone your whole list.</p></div>
-<div><span class="tag">Exit</span><h3>Export in one click</h3><p>Your library downloads as a standard bookmarks file that Chrome, Firefox, Safari and Edge all import. No lock-in.</p></div>
+<div class="section-head"><h2>Small on purpose. <em>Solid where it counts.</em></h2></div>
+<div class="features">
+<div><span class="tag">${icon(Share, 19)} Phone</span><h3>Share to ZenMark</h3><p>On Android, install it and it shows up in the share menu. Send a link from YouTube, Reddit or any app and it lands in your library.</p></div>
+<div><span class="tag">${icon(WifiOff, 19)} Offline</span><h3>Opens without signal</h3><p>The last encrypted copy stays on the device, so you can unlock and browse your bookmarks on a plane.</p></div>
+<div><span class="tag">${icon(MailCheck, 19)} Sign-in</span><h3>No password to steal</h3><p>You sign in with a link or an 8-digit code sent by email. Your passphrase only unlocks the vault and never leaves the device.</p></div>
+<div><span class="tag">${icon(MonitorSmartphone, 19)} Devices</span><h3>Two devices, no lost edits</h3><p>Edit on the laptop and the phone at the same time. ZenMark merges both changes instead of letting the last save win.</p></div>
+<div><span class="tag">${icon(Fingerprint, 19)} Privacy</span><h3>No favicon leaks</h3><p>Icons are drawn from the site&rsquo;s name on your device. Fetching them from a favicon service would hand someone your whole list.</p></div>
+<div><span class="tag">${icon(FileDown, 19)} Exit</span><h3>Export in one click</h3><p>Your library downloads as a standard bookmarks file that Chrome, Firefox, Safari and Edge all import. No lock-in.</p></div>
 </div>
 </div></section>
 
-<section class="section"><div class="wrap">
-<div class="section-head"><h2>Wherever a web page opens, <em>your bookmarks</em> open.</h2><p>No app store needed. Each page explains how to set it up on that device and what works there.</p></div>
-${cards(APPS, 'Set up')}
+<section class="section"><div class="wrap split">
+<div class="section-head"><h2>Wherever a web page opens, <em>your bookmarks open.</em></h2><p>No app store needed. Each page explains how to set it up on that device and what works there.</p></div>
+<div class="platforms">${apps}</div>
 </div></section>
 
-<section class="section"><div class="wrap">
-<div class="section-head"><h2>What ZenMark <em>doesn&rsquo;t</em> do</h2><p>Knowing the limits before you import 2,000 bookmarks saves everyone time.</p></div>
-<ul class="nope">
+<section class="section limits"><div class="wrap">
+<div class="section-head"><h2>What ZenMark <em>doesn&rsquo;t do</em></h2><p>Knowing the limits before you import 2,000 bookmarks saves everyone time.</p></div>
+<ul class="limit-list">
 <li><strong>It doesn&rsquo;t write into your browser&rsquo;s bookmark bar.</strong>Your library lives in ZenMark. The browsers keep their own bookmarks untouched.</li>
 <li><strong>It can&rsquo;t reset your vault.</strong>Lose the passphrase and the recovery key, and the vault stays locked for good. We have no back door.</li>
 <li><strong>It isn&rsquo;t a read-later app.</strong>ZenMark saves links, not copies of articles. For offline reading, keep your reader app.</li>
@@ -109,16 +173,16 @@ ${cards(APPS, 'Set up')}
 </ul>
 </div></section>
 
-<section class="section"><div class="wrap">
-<div class="section-head"><p class="eyebrow">Questions</p><h2>Asked before you sign up</h2></div>
+<section class="section" id="faq"><div class="wrap split">
+<div class="section-head"><p class="kicker">Questions</p><h2>Asked before you sign up</h2></div>
 ${questions.html}
 </div></section>
 
 <section class="section"><div class="wrap">
-<div class="section-head"><h2>Bookmark problems, <em>solved</em> without us</h2><p>Practical guides that work with or without ZenMark.</p></div>
-${cards(GUIDES)}
+<div class="section-head"><h2>Bookmark problems, <em>solved without us</em></h2><p>Practical guides that work with or without ZenMark.</p></div>
+<div class="guides">${guides}</div>
 </div></section>
 
-${ctaBand()}
+${ctaBand('One library. <em>Every browser.</em>')}
 `
 };

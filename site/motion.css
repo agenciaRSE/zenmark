@@ -1,0 +1,126 @@
+/* transitions.dev • Jakub Antalik. Shared motion tokens and button press,
+   with the native popover adapter for the navigation on small screens. */
+:root {
+  --duration-micro: 80ms;
+  --duration-quick: 150ms;
+  --duration-fast: 250ms;
+  --duration-very-slow: 500ms;
+
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --scale-large: 0.96;
+
+  --blur-small: 2px;
+
+  --motion-hover-in: 120ms;
+  --motion-hover-out: 200ms;
+  --motion-press: var(--duration-micro);
+  --motion-release: var(--duration-quick);
+  --motion-press-scale: 0.97;
+  --motion-press-scale-icon: 0.95;
+
+  --motion-overlay-enter: var(--duration-fast);
+  --motion-overlay-exit: var(--duration-quick);
+
+  --motion-swap-icon: var(--duration-fast);
+  --motion-slide: var(--duration-fast);
+  --motion-collapse: var(--duration-fast);
+
+  --motion-ease: var(--ease-smooth-out);
+  --motion-ease-exit: var(--motion-ease);
+  --motion-ease-swap: ease-in-out;
+  --motion-blur-swap: var(--blur-small);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-press-scale: 1;
+    --motion-press-scale-icon: 1;
+    --motion-blur-swap: 0px;
+  }
+}
+
+:root {
+  --press-hover-in: var(--motion-hover-in);
+  --press-hover-out: var(--motion-hover-out);
+  --press-dur: var(--motion-press);
+  --press-release: var(--motion-release);
+  --press-scale: var(--motion-press-scale);
+  --press-icon-scale: var(--motion-press-scale-icon);
+  --press-ease: var(--motion-ease); /* cubic-bezier(0.22, 1, 0.36, 1) */
+}
+
+.t-press {
+  transition:
+    scale var(--press-release) var(--press-ease),
+    background-color var(--press-hover-out) ease,
+    color var(--press-hover-out) ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .t-press:hover {
+    transition-duration: var(--press-release), var(--press-hover-in), var(--press-hover-in);
+  }
+}
+.t-press:active {
+  scale: var(--press-scale);
+  transition-duration: var(--press-dur), var(--press-hover-in), var(--press-hover-in);
+}
+.t-press--icon:active { scale: var(--press-icon-scale); }
+
+@media (prefers-reduced-motion: reduce) {
+  .t-press:active,
+  .t-press--icon:active { scale: none; }
+}
+
+.menu-panel {
+  opacity: 0;
+  scale: var(--scale-large);
+  transition:
+    opacity var(--motion-overlay-exit) var(--motion-ease-exit),
+    scale var(--motion-overlay-exit) var(--motion-ease-exit),
+    display var(--motion-overlay-exit) allow-discrete,
+    overlay var(--motion-overlay-exit) allow-discrete;
+}
+.menu-panel:popover-open {
+  opacity: 1;
+  scale: 1;
+  transition-duration: var(--motion-overlay-enter);
+  transition-timing-function: var(--motion-ease);
+}
+@starting-style {
+  .menu-panel:popover-open { opacity: 0; scale: var(--scale-large); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-panel { --scale-large: 1; }
+}
+
+/* Icon swap. Native popovers and the press's playback state select the active icon. */
+:root {
+  --icon-swap-dur: var(--motion-swap-icon);
+  --icon-swap-blur: var(--motion-blur-swap);
+  --icon-swap-start-scale: 0.25;
+  --icon-swap-ease: var(--motion-ease-swap);
+}
+
+.menu svg, .press-control svg {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--icon-swap-dur) var(--icon-swap-ease),
+    filter var(--icon-swap-dur) var(--icon-swap-ease),
+    transform var(--icon-swap-dur) var(--icon-swap-ease);
+  opacity: 0;
+  filter: blur(var(--icon-swap-blur));
+  transform: scale(var(--icon-swap-start-scale));
+}
+:is(.site-header:not(:has(:popover-open)) .lucide-menu, .site-header:has(:popover-open) .lucide-x),
+.press-control[data-action='Pause'] .lucide-pause,
+.press-control[data-action='Play'] .lucide-play,
+.press-control[data-action='Replay'] .lucide-rotate-ccw {
+  opacity: 1;
+  filter: blur(0);
+  transform: scale(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu svg, .press-control svg { transition: none; }
+}

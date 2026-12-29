@@ -1,5 +1,5 @@
 // Builds the public site (site/pages/*.mjs) into dist/ after `vite build`.
-// Pages are plain HTML with one hashed stylesheet and self-hosted fonts. A page
+// Pages are plain HTML with hashed stylesheets and self-hosted fonts. A page
 // may add `scripts` (source strings), written as hashed files under /assets/.
 
 import fs from 'node:fs';
@@ -28,7 +28,9 @@ const fonts = {
   'inter-wght.woff2': 'node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2',
   'jetbrains-mono-wght.woff2': 'node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2'
 };
-let css = fs.readFileSync(path.join(root, 'site/site.css'), 'utf8') + ISO_CSS + fs.readFileSync(path.join(root, 'site/figures/figures.css'), 'utf8');
+const readSite = file => fs.readFileSync(path.join(root, 'site', file), 'utf8');
+let css = readSite('site.css') + readSite('motion.css');
+const homeCss = ISO_CSS + readSite('figures/figures.css') + readSite('home.css');
 const fontUrls = {};
 for (const [name, src] of Object.entries(fonts)) {
   const file = hashed(name, fs.readFileSync(path.join(root, src)));
@@ -37,6 +39,8 @@ for (const [name, src] of Object.entries(fonts)) {
 }
 const assets = {
   css: `/assets/${hashed('site.css', Buffer.from(css))}`,
+  homeCss: `/assets/${hashed('home.css', Buffer.from(homeCss))}`,
+  mono: fontUrls['jetbrains-mono-wght.woff2'],
   serif: fontUrls['instrument-serif-400.woff2'],
   inter: fontUrls['inter-wght.woff2']
 };

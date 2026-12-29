@@ -16,10 +16,11 @@ is encrypted on the device with a passphrase the server never sees.
 
 ## Layout
 
-- `site/` is the public site: `site/pages/*.mjs` (one module per page or
-  cluster), `site/lib.mjs` (layout, schema helpers), `site/site.css`. Built to
-  static HTML by `scripts/build-site.mjs`, which also writes `sitemap.xml` and
-  `robots.txt`. No JavaScript on public pages.
+- `scripts/build-site.mjs` renders `site/pages/*.mjs` to static HTML using the
+  shared layout in `site/lib.mjs`. It also writes `sitemap.xml` and `robots.txt`.
+  The home page loads `site/home.css` and small scripts for the navigation and
+  encryption illustrations. Its content and links work without JavaScript.
+  Lucide icons render at build time.
 - The React app is `app.html` + `App.tsx`, served at `/app`, `/signin` (the
   link in sign-in emails) and `/share` (share target).
 
@@ -42,6 +43,7 @@ Details, and the production deploy, in [docs/DEPLOY.md](docs/DEPLOY.md).
 | `npm run cf:dev` | Build, then serve the Worker and a local D1 on :8787 |
 | `npm run dev` | Vite with hot reload on :3000 (proxies `/api` to :8787) |
 | `npm run build` | Production bundle into `dist/` |
+| `npm run preview` | Preview the public pages from the last build, without the Worker or API |
 | `npm run typecheck` | `tsc` for the app and extension, then for the Worker |
 | `npm test` | Crypto, merge and extension service-worker tests |
 | `npm run db:migrate` | Apply D1 migrations to production |

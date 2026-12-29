@@ -2,6 +2,9 @@
 // stamps it with the key set on three dials, and it goes into the vault as
 // ciphertext. Built with the anatomy kit (site/vendor/anatomy, MIT).
 import fs from 'node:fs';
+import { Pause, Play, RotateCcw } from 'lucide-react';
+import { icon } from '../icons.mjs';
+import { rows } from './samples.mjs';
 import * as k from '../vendor/anatomy/iso-kit.mjs';
 
 const KIT = fs.readFileSync(new URL('../vendor/anatomy/iso-kit.mjs', import.meta.url), 'utf8').replace(/^export /gm, '');
@@ -154,8 +157,6 @@ function beam() {
   const out = [S(k.slabOf(BEAM, BEAM_Z, BEAM_H, P, 3, 0.8), { tone: 'mid' })];
   out.push(L(k.planOutline(k.insetPlan(BEAM, 3), BEAM_Z + BEAM_H, P, 3), { tone: 'faint' }));
   out.push(D([BEAM.y + 4, BEAM.y + BEAM.d - 4].flatMap(y => [at([BEAM.x + 4, y, BEAM_Z + BEAM_H]), at([BEAM.x + BEAM.w - 4, y, BEAM_Z + BEAM_H])]), { size: 0.45 }));
-  // engraved plate on the near end: the one label in the drawing
-  out.push(k.faceTextSvg(k.topMatrix([BEAM.x + BEAM.w / 2, BEAM.y + BEAM.d - 22], BEAM_Z + BEAM_H, P, 'y'), 'AES-256', { size: 2.6, tone: 'lo', anchor: 'middle' }));
   return out.join('');
 }
 
@@ -183,6 +184,9 @@ function vault() {
   const out = [`<path class="iso-halo" d="${k.haloOf(PLINTH, 0, VAULT_TOP, P)}"/>`];
   out.push(S(k.slabOf(PLINTH, 0, VAULT_Z, P, 6, 0.8), { tone: 'mid' }));
   out.push(S(k.slabOf(VAULT, VAULT_Z, VAULT_TOP - VAULT_Z, P, 6, 1.4), { tone: 'mid', inner: k.sideSeam(VAULT, 18, P, 6) + k.sideSeam(VAULT, VAULT_TOP - 6, P, 6) }));
+  // The vault's flat side is clear of the moving parts and visible at phone sizes.
+  const label = k.sideMatrix([VAULT.x + VAULT.w / 2, VAULT.y + VAULT.d], 36, P, 'left');
+  out.push(k.faceTextSvg(label, 'AES-256', { size: 10, tone: 'hi', anchor: 'middle' }));
   const fx = VAULT.x + VAULT.w;
   // door on the near face, proud of the body
   const door = { x: fx, y: VAULT.y + 12, w: 2, d: VAULT.d - 24, r: 0.6 };
@@ -245,18 +249,17 @@ const carriage = q('[data-part="carriage"]'), card = q('[data-part="card"]'), he
 const plain = card.querySelector('[data-face="plain"]'), cipher = card.querySelector('[data-face="cipher"]');
 const count = q('[data-part="count"] text');
 const dials = [...svg.querySelectorAll('[data-dial]')];
-const readout = stage.closest('.iso-plate').querySelector('[data-readout]');
+const plate = stage.closest('.iso-plate');
+const readout = plate.querySelector('[data-readout]');
+const control = plate.querySelector('.press-control');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
-const CARDS = ${JSON.stringify([
-  ['Pull requests · zenmark', 'p7Qx0LmV2c9Rk1tYw8NfJbE3'],
-  ['Flat in Lisbon, second option', 'Hc2vW9eKr5uQjXo1LgN8mZp0'],
-  ['Workers limits and pricing', 'Zk4nT1wQ8sGyBf6oPj3cLx0a'],
-  ['Sourdough, 70% hydration', 'Ue8bY3pLm0vQz6kTr1aGs9wJ']
-])};
+const CARDS = ${JSON.stringify(rows.map(([, title, , cipher]) => [title, cipher.slice(0, 24)]))};
 const ease = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t);
 const span = (t, a, b) => ease((t - a) / (b - a));
 const CYCLE = 7.4;
-let clock = 0.6, last = 0, frame = 0, visible = false, stored = 0, counted = -1;
+const end = CYCLE * CARDS.length;
+let clock = 0, last = 0, frame = 0, visible = false, paused = still.matches;
+let lastSpin = -1, lastCycle = -1;
 function pose(t) {
   // carriage: wait, to press, to vault, back
   let cx = C.PARK;
@@ -266,7 +269,7 @@ function pose(t) {
   else if (t < 4.9) cx = C.PRESS + (C.INSIDE - C.PRESS) * span(t, 3.6, 4.9);
   else cx = C.INSIDE + (C.PARK - C.INSIDE) * span(t, 5.2, 6.8);
   // card: slides off the stack, then rides the carriage until it is inside the vault
-  let kx = t < 1.0 ? C.STACK_X + (C.PARK - C.STACK_X) * span(t, 0.15, 0.95) : t < 4.9 ? cx : C.INSIDE;
+  const kx = t < 1.0 ? C.STACK_X + (C.PARK - C.STACK_X) * span(t, 0.15, 0.95) : t < 4.9 ? cx : C.INSIDE;
   const shown = t < 5.0;
   const hz = C.HEAD_REST + (C.HEAD_PRESSED - C.HEAD_REST) * (span(t, 2.25, 2.6) - span(t, 3.1, 3.45));
   const spin = span(t, 2.35, 3.1);
@@ -280,8 +283,21 @@ function draw(t, cycleIndex) {
   plain.style.display = p.sealed ? 'none' : '';
   cipher.style.display = p.sealed ? '' : 'none';
   head.setAttribute('transform', translateAlong(P, [C.PRESS, 0, p.hz]));
+  if (p.spin !== lastSpin || cycleIndex !== lastCycle) {
+    turnDials(p.spin, cycleIndex);
+    lastSpin = p.spin;
+    lastCycle = cycleIndex;
+  }
+  const [title, sealed] = CARDS[cycleIndex];
+  const n = cycleIndex + (t > 4.6 ? 1 : 0);
+  const number = String(n).padStart(3, '0');
+  if (count.textContent !== number) count.textContent = number;
+  const text = t > 2.75 ? 'stored · ' + sealed + '…' : 'you see · ' + title;
+  if (readout.textContent !== text) readout.textContent = text;
+}
+function turnDials(spin, cycleIndex) {
   dials.forEach((g, i) => {
-    const turn = (cycleIndex * 0.37 + p.spin * (0.55 + i * 0.21)) * (i % 2 ? -1 : 1);
+    const turn = (cycleIndex * 0.37 + spin * (0.55 + i * 0.21)) * (i % 2 ? -1 : 1);
     const ticks = radialTicks(0, C.DIALS[i], C.DIAL_R - 1.6, 24, 6, C.DZ, [1.1, 2.2], P, turn * Math.PI * 2);
     const a = turn * Math.PI * 2;
     const paths = g.querySelectorAll('path');
@@ -289,27 +305,56 @@ function draw(t, cycleIndex) {
     paths[1].setAttribute('d', ticks.major);
     paths[2].setAttribute('d', lineOnTop([0, C.DIALS[i]], [Math.sin(a) * (C.DIAL_R - 3), C.DIALS[i] - Math.cos(a) * (C.DIAL_R - 3)], C.DZ + 0.05, P));
   });
-  const [title, sealed] = CARDS[cycleIndex % CARDS.length];
-  const n = stored + (t > 4.6 ? 1 : 0);
-  if (count && count.textContent !== String(n).padStart(3, '0')) count.textContent = String(n).padStart(3, '0');
-  const text = !p.shown ? 'vault · ' + n + ' sealed' : p.sealed ? 'stored · ' + sealed + '…' : 'you see · ' + title;
-  if (readout && readout.textContent !== text) readout.textContent = text;
 }
 function tick(now) {
-  const dt = last ? Math.min((now - last) / 1000, 1 / 20) : 1 / 60;
+  const dt = last ? Math.min((now - last) / 1000, 1 / 20) : 0;
+  clock = Math.min(end, clock + dt);
   last = now;
-  clock += dt;
-  const cycleIndex = Math.floor(clock / CYCLE);
-  if (cycleIndex !== counted) { if (counted >= 0) stored++; counted = cycleIndex; }
-  draw(clock % CYCLE, cycleIndex);
-  frame = visible ? requestAnimationFrame(tick) : 0;
+  const cycleIndex = Math.min(CARDS.length - 1, Math.floor(clock / CYCLE));
+  draw(clock - cycleIndex * CYCLE, cycleIndex);
+  frame = 0;
+  if (clock < end) frame = requestAnimationFrame(tick);
+  else update();
 }
-if (still.matches) { draw(3.2, 0); return; }
-new IntersectionObserver(entries => {
-  visible = entries[entries.length - 1].isIntersecting;
-  if (visible && !frame) { last = 0; frame = requestAnimationFrame(tick); }
-}, { rootMargin: '80px 0px' }).observe(stage);
+function update() {
+  const action = clock === end ? 'Replay' : paused ? 'Play' : 'Pause';
+  control.dataset.action = action;
+  control.title = action + ' encryption animation';
+  control.setAttribute('aria-label', control.title);
+  if (frame) cancelAnimationFrame(frame);
+  frame = 0;
+  if (visible && !document.hidden && !paused && clock < end) {
+    last = 0;
+    frame = requestAnimationFrame(tick);
+  }
+}
+control.addEventListener('click', () => {
+  if (clock === end) {
+    clock = 0;
+    paused = false;
+  } else {
+    paused = !paused;
+  }
+  update();
+});
+still.addEventListener('change', () => {
+  if (still.matches) paused = true;
+  update();
+});
+document.addEventListener('visibilitychange', update);
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(entries => {
+    visible = entries[entries.length - 1].intersectionRatio >= 0.3;
+    update();
+  }, { threshold: [0, 0.3] }).observe(stage);
+} else {
+  visible = true;
+  paused = true;
+}
+if (still.matches) clock = 3.8;
 draw(clock, 0);
+update();
+control.hidden = false;
 })();
 `;
 
@@ -325,7 +370,10 @@ export const figure = {
     ],
     caption:
       'Each bookmark is sealed with AES-256-GCM on your own device, with a key that comes from your passphrase. Only the sealed card goes into the vault, so the vault never holds anything readable.',
-    body: `<div class="iso-stage" data-figure="cipher-press" role="img" aria-label="Animated drawing: a bookmark card is sealed by a press and stored in a vault">${svg}</div>`
+    body: `<div class="iso-stage" data-figure="cipher-press" role="img" aria-label="Animated drawing: a bookmark card is sealed by a press and stored in a vault">${svg}</div>
+    <button class="press-control t-press t-press--icon" type="button" aria-label="Play encryption animation" hidden>
+      ${icon(Pause, 17)}${icon(Play, 17)}${icon(RotateCcw, 17)}
+    </button>`
   }),
   script: `(() => {
 ${KIT}

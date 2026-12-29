@@ -1,4 +1,6 @@
 // Shared layout and building blocks for the static pages in site/pages.
+import { ArrowRight, ArrowUpRight, Menu, X } from 'lucide-react';
+import { brandIcon, icon } from './icons.mjs';
 
 export const ORIGIN = 'https://zenmark.one';
 export const APP = '/app';
@@ -10,9 +12,11 @@ export const esc = s =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const NAV = [
-  ['/apps', 'Apps'],
+  ['/#how-it-works', 'How it works'],
   ['/security', 'Security'],
-  ['/guides', 'Guides']
+  ['/apps', 'Apps'],
+  ['/guides', 'Guides'],
+  ['/#faq', 'FAQ']
 ];
 
 export const GUIDES = [
@@ -35,7 +39,8 @@ export function link(href, text) {
 }
 
 export function cta(label = 'Create your vault', href = APP, kind = 'primary') {
-  return `<a class="btn btn-${kind}" href="${href}">${label}${kind === 'primary' ? ' <span class="arrow" aria-hidden="true">&rarr;</span>' : ''}</a>`;
+  const arrow = kind === 'primary' ? `<span class="arrow">${icon(ArrowRight, 18)}</span>` : '';
+  return `<a class="btn btn-${kind} t-press" href="${href}">${label}${arrow}</a>`;
 }
 
 export function crumbs(items) {
@@ -97,13 +102,20 @@ export function ctaBand(title = 'One library. <em>Every</em> browser.', text = '
 }
 
 function header(path) {
-  const navLinks = NAV.map(
-    ([href, name]) => `<a href="${href}"${path === href || path.startsWith(href + '/') ? ' aria-current="page"' : ''}>${name}</a>`
-  ).join('');
+  const navLinks = NAV.map(([href, name]) => {
+    const current = path === href ? 'page' : path.startsWith(href + '/') ? 'location' : '';
+    const target = path === '/' && href.startsWith('/#') ? href.slice(1) : href;
+    return `<a href="${target}"${current ? ` aria-current="${current}"` : ''}>${name}</a>`;
+  }).join('');
   return `<header class="site-header"><div class="wrap">
 <a class="brand" href="/" aria-label="ZenMark home">${MARK}<span class="brand-name">ZenMark</span></a>
-<nav class="nav" aria-label="Main">${navLinks}<a href="${APP}" class="btn btn-primary btn-sm">Open app</a></nav>
-<details class="menu"><summary aria-label="Menu">Menu</summary><div class="menu-panel">${NAV.map(([h, n]) => `<a href="${h}">${n}</a>`).join('')}<a class="btn btn-primary" href="${APP}">Open app</a></div></details>
+<nav class="nav" aria-label="Main">${navLinks}</nav>
+<div class="header-actions">
+<a class="github t-press t-press--icon" href="https://github.com/agenciaRSE/zenmark" aria-label="ZenMark on GitHub">${brandIcon('github', 20)}</a>
+<a href="${APP}" class="open-app t-press">Open app ${icon(ArrowUpRight, 16)}</a>
+<button type="button" class="menu t-press t-press--icon" popovertarget="navigation" aria-label="Menu">${icon(Menu, 22)}${icon(X, 22)}</button>
+</div>
+<nav id="navigation" class="menu-panel" aria-label="Mobile" popover>${navLinks}<a href="https://github.com/agenciaRSE/zenmark">GitHub ${icon(ArrowUpRight, 16)}</a></nav>
 </div></header>`;
 }
 
@@ -147,14 +159,15 @@ export function layout(page, assets) {
 <title>${esc(page.title)}</title>
 <meta name="description" content="${esc(page.description)}">
 ${page.noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${url}">`}
-<meta name="theme-color" content="#0c0c0b">
+<meta name="theme-color" content="${page.path === '/' ? '#070909' : '#0c0c0b'}">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="preload" href="${assets.serif}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="${page.path === '/' ? assets.mono : assets.serif}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${assets.inter}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assets.css}">
+${page.path === '/' ? `<link rel="stylesheet" href="${assets.homeCss}">` : ''}
 <meta property="og:type" content="${page.ogType || 'website'}">
 <meta property="og:site_name" content="ZenMark">
 <meta property="og:title" content="${esc(page.ogTitle || page.title)}">
