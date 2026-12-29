@@ -1,4 +1,4 @@
-import { intro, articleScript, breadcrumbSchema, faq, ctaBand, toc } from '../lib.mjs';
+import { intro, articleScript, breadcrumbSchema, faq, ctaBand, toc, GITHUB_ATTRS } from '../lib.mjs';
 
 const trail = [['/', 'Home'], ['/security', 'Security']];
 
@@ -53,7 +53,7 @@ const body = `
 <p>Security pages that only list strengths aren&rsquo;t worth much. These are ours:</p>
 <ul>
 <li><strong>Lose the passphrase and the recovery key, lose the vault.</strong> No support ticket can fix it. Save the recovery key the day you create the vault.</li>
-<li><strong>You trust the code we serve.</strong> Like every web app with end-to-end encryption, ZenMark runs code downloaded from our server. A malicious update could read your passphrase as you type it. Publishing the source is how you can hold us to account: it is public <a href="https://github.com/agenciaRSE/zenmark">on GitHub</a>.</li>
+<li><strong>You trust the code we serve.</strong> Like every web app with end-to-end encryption, ZenMark runs code downloaded from our server. A malicious update could read your passphrase as you type it. Publishing the source is how you can hold us to account: it is public <a ${GITHUB_ATTRS}>on GitHub</a>.</li>
 <li><strong>A compromised device is a compromised vault.</strong> Malware on your laptop can read what you can read. Encryption protects data on our side, not on a machine someone else controls.</li>
 </ul>
 

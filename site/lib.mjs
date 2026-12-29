@@ -8,6 +8,7 @@ import { brandIcon, icon } from './icons.mjs';
 
 export const ORIGIN = 'https://zenmark.one';
 export const APP = '/app';
+export const GITHUB_ATTRS = 'href="https://github.com/agenciaRSE/zenmark" target="_blank" rel="noopener noreferrer" aria-label="ZenMark on GitHub (opens in a new tab)"';
 
 const LOGO = '<img class="wordmark" src="/logo.svg" alt="ZenMark" width="374" height="80">';
 
@@ -200,11 +201,11 @@ function header(path) {
 <a class="brand" href="/" aria-label="ZenMark home">${LOGO}</a>
 <nav class="nav" aria-label="Main">${navLinks}</nav>
 <div class="header-actions">
-<a class="github t-press t-press--icon" href="https://github.com/agenciaRSE/zenmark" aria-label="ZenMark on GitHub">${brandIcon('github', 20)}</a>
+<a class="github t-press t-press--icon" ${GITHUB_ATTRS}>${brandIcon('github', 20)}</a>
 <a href="${APP}" class="open-app t-press">Open app ${icon(ArrowUpRight, 16)}</a>
 <button type="button" class="menu t-press t-press--icon" popovertarget="navigation" aria-label="Menu">${icon(Menu, 22)}${icon(X, 22)}</button>
 </div>
-<nav id="navigation" class="menu-panel" aria-label="Mobile" popover>${navLinks}<a href="https://github.com/agenciaRSE/zenmark">GitHub ${icon(ArrowUpRight, 16)}</a></nav>
+<nav id="navigation" class="menu-panel" aria-label="Mobile" popover>${navLinks}<a ${GITHUB_ATTRS}>GitHub ${icon(ArrowUpRight, 16)}</a></nav>
 </div></header>`;
 }
 
