@@ -1,11 +1,11 @@
-<h1 align="center">
+<p align="center">
   <a href="https://zenmark.one/">
     <picture>
       <source media="(max-width: 600px)" srcset="public/og.png">
       <img src="docs/images/zenmark.webp" width="100%" alt="ZenMark — an encrypted bookmark manager for every browser">
     </picture>
   </a>
-</h1>
+</p>
 
 <p align="center">
   <a href="https://zenmark.one/app"><strong>Open&nbsp;ZenMark</strong></a> ·
@@ -13,9 +13,11 @@
   <a href="#run-locally">Run&nbsp;locally</a>
 </p>
 
+# Encrypted bookmarks
+
 Save a Lisbon apartment listing in Firefox on your laptop. Pull it up in Safari on your phone when you’re outside the building.
 
-**ZenMark is a free, open-source bookmark manager.** Your device encrypts your library before it syncs. Open [zenmark.one](https://zenmark.one/) in any browser, even on a phone that can’t run extensions. Your bookmarks bar stays as it is.
+**ZenMark** is a free, open-source bookmark manager. It encrypts your library on your device before syncing. Open [zenmark.one](https://zenmark.one/) in any browser, even on a phone without extensions. Your bookmarks bar stays as it is.
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/images/library-mobile.webp">
