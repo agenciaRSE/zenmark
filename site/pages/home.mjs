@@ -1,12 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { figure as press } from '../figures/cipher-press.mjs';
 import {
-  ArrowRight, ArrowRightLeft, BookmarkCheck, CircleCheck, CirclePlay, Compass, FileDown, Fingerprint,
-  History, KeyRound, Laptop, LockKeyhole, MailCheck, Monitor, MonitorSmartphone, MonitorUp, Server,
-  Share, ShieldCheck, Smartphone, WifiOff
+  ArrowRight, BookmarkCheck, CircleCheck, CirclePlay, FileDown, Fingerprint, KeyRound, Laptop,
+  LockKeyhole, MailCheck, Monitor, MonitorSmartphone, Server, Share, ShieldCheck, Smartphone, WifiOff
 } from 'lucide-react';
 import { brandIcon, icon } from '../icons.mjs';
-import { cta, faq, esc, ctaBand, APPS, GUIDES, ORIGIN } from '../lib.mjs';
+import { cta, faq, esc, ctaBand, cards, more, pageSymbol, APPS, GUIDES, ORIGIN } from '../lib.mjs';
 import { rows } from '../figures/samples.mjs';
 
 // The text and the sample ciphertext are visible even when scripts are disabled.
@@ -33,7 +32,7 @@ const ledger = `<section class="wrap comparison" id="how-it-works" aria-label="T
       `<li>${icon(LockKeyhole, 15)}<span class="cipher">${cipher}…</span></li>`).join('')}</ol>
   </div>
 </div>
-<p class="ledger-foot">Encryption happens in your browser, with a key made from your passphrase. <strong>The passphrase never reaches us</strong>, so neither do your bookmarks.</p>
+<p class="ledger-foot">Encryption happens in your browser, with a key made from your passphrase. <strong>The passphrase never reaches us</strong>, so we can&rsquo;t read your bookmarks.</p>
 </section>`;
 
 // The small illustrations use the same local marks as the platform list.
@@ -47,28 +46,11 @@ const devices = `<div class="step-art devices-art" aria-hidden="true">
   <span>${icon(BookmarkCheck, 28)}</span><span>${icon(BookmarkCheck, 17)}</span>
 </div>`;
 
-const more = label => `<span class="more">${label} ${icon(ArrowRight, 16)}</span>`;
-
-const platforms = {
-  '/apps/android': brandIcon('android', 30),
-  '/apps/iphone': brandIcon('apple', 25),
-  '/apps/browser-extension': brandIcon('chrome', 26),
-  '/apps/firefox': brandIcon('firefox', 27),
-  '/apps/safari': icon(Compass, 29)
-};
-
 const apps = APPS.map(([href, title, text]) => `
   <a class="platform" href="${href}">
-    <span class="platform-logo">${platforms[href]}</span>
+    <span class="platform-logo">${pageSymbol(href)}</span>
     <div><h3>${esc(title)}</h3><p>${esc(text)}</p></div>
     ${more('Set up')}
-  </a>`).join('');
-
-const guideIcons = [ArrowRightLeft, FileDown, MonitorUp, History];
-const guides = GUIDES.map(([href, title, text], i) => `
-  <a class="guide" href="${href}">
-    ${icon(guideIcons[i], 24)}
-    <div><h3>${esc(title)}</h3><p>${esc(text)}</p>${more('Read')}</div>
   </a>`).join('');
 
 const questions = faq([
@@ -106,7 +88,7 @@ export default {
   <div class="hero-copy">
     <p class="product-label">${icon(ShieldCheck, 16)} Encrypted bookmark manager</p>
     <h1>Your bookmarks <span>on every browser.</span> <em>Readable only by you.</em></h1>
-    <p class="lead">ZenMark keeps one library of bookmarks that opens in any browser and on any phone, including the ones that can&rsquo;t run extensions. It is encrypted on your device before it leaves, so our server holds ciphertext and nothing else.</p>
+    <p class="lead">ZenMark keeps one library of bookmarks that opens in any browser and on any phone, including the ones that can&rsquo;t run extensions. It is encrypted on your device before it leaves, so our server receives your bookmarks only as ciphertext.</p>
     <div class="hero-actions">${cta()}${cta(icon(CirclePlay, 18) + 'How the encryption works', '#encryption', 'ghost')}</div>
     <p class="hero-note">Free. No password to sign in: we email you a link.</p>
   </div>
@@ -180,7 +162,7 @@ ${questions.html}
 
 <section class="section"><div class="wrap">
 <div class="section-head"><h2>Bookmark problems, <em>solved without us</em></h2><p>Practical guides that work with or without ZenMark.</p></div>
-<div class="guides">${guides}</div>
+${cards(GUIDES)}
 </div></section>
 
 ${ctaBand('One library. <em>Every browser.</em>')}

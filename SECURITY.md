@@ -86,4 +86,6 @@ Permissions: `storage`, `bookmarks`, `alarms`, `activeTab`, and host access to
 
 ## Reporting
 
-Open a private security advisory on the repository rather than a public issue.
+Keep vulnerability details out of public issues. If GitHub does not offer a
+private reporting option on this repository, [ask the operator](https://zenmark.one/privacy#operator)
+for a private channel before sharing technical details.

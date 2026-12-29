@@ -1,4 +1,4 @@
-import { crumbs, breadcrumbSchema, cta } from '../lib.mjs';
+import { intro, articleScript, breadcrumbSchema, cta, toc } from '../lib.mjs';
 
 const UPDATED = '8 December 2026';
 
@@ -9,13 +9,10 @@ function legal(path, name, title, description, h1, body) {
     title,
     description,
     schema: [breadcrumbSchema(trail)],
+    scripts: [articleScript],
     body: `
-<section class="page-hero"><div class="wrap">
-${crumbs(trail)}
-<h1>${h1}</h1>
-<p class="meta">Last updated ${UPDATED}</p>
-</div></section>
-<div class="wrap article"><article class="prose">${body}</article></div>
+${intro(trail, h1, '', `<p class="meta">Last updated ${UPDATED}</p>`)}
+<div class="wrap article"><article class="prose">${body}</article>${toc(body)}</div>
 `
   };
 }
@@ -116,8 +113,8 @@ const notFound = {
   title: 'Page not found | ZenMark',
   description: 'This page does not exist.',
   body: `
-<section class="hero"><div class="wrap">
-<p class="eyebrow">404</p>
+<section class="not-found"><div class="wrap">
+<img src="/icons/mark.svg" width="48" height="60" alt=""><p class="meta">404</p>
 <h1>This link went <em>nowhere.</em></h1>
 <p class="lead">Ironic, on a bookmark site. The page may have moved, or the address has a typo.</p>
 <div class="hero-actions">${cta('Back to the home page', '/', 'ghost')}${cta('Open the app')}</div>

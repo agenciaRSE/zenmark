@@ -1,8 +1,8 @@
-import { crumbs, breadcrumbSchema, faq, ctaBand, cards, toc, cta, APPS } from '../lib.mjs';
+import { intro, articleScript, related, breadcrumbSchema, faq, ctaBand, cards, toc, cta, APPS } from '../lib.mjs';
 
 const hubTrail = [['/', 'Home'], ['/apps', 'Apps']];
 
-function appPage({ path, name, title, description, h1, lead, body, questions, related }) {
+function appPage({ path, name, title, description, h1, lead, body, questions, related: otherApps }) {
   const trail = [...hubTrail, [path, name]];
   const q = questions ? faq(questions) : null;
   const full = body + (q ? `<h2 id="questions">Questions</h2>${q.html}` : '');
@@ -11,16 +11,11 @@ function appPage({ path, name, title, description, h1, lead, body, questions, re
     title,
     description,
     schema: [breadcrumbSchema(trail), ...(q ? [q.schema] : [])],
+    scripts: [articleScript],
     body: `
-<section class="page-hero"><div class="wrap">
-${crumbs(trail)}
-<h1>${h1}</h1>
-<p class="lead">${lead}</p>
-<div class="hero-actions">${cta('Open ZenMark')}</div>
-</div></section>
-<div class="wrap article"><article class="prose">${full}
-<div class="related"><h2>Also on</h2>${cards(APPS.filter(a => a[0] !== path && (!related || related.includes(a[0]))), 'Set up')}</div>
-</article>${toc(full, 'Your bookmarks, on this device')}</div>
+${intro(trail, h1, lead, `<div class="hero-actions">${cta('Open ZenMark')}</div>`)}
+<div class="wrap article"><article class="prose">${full}</article>${toc(full, 'Your bookmarks, on this device')}</div>
+${related('Also on', APPS.filter(a => a[0] !== path && (!otherApps || otherApps.includes(a[0]))), 'Set up')}
 ${ctaBand()}
 `
   };
@@ -33,13 +28,11 @@ const hub = {
     'One encrypted bookmark library for Android, iPhone, iPad, Chrome, Brave, Edge, Firefox and Safari. What works on each device and how to set it up.',
   schema: [breadcrumbSchema(hubTrail)],
   body: `
-<section class="page-hero"><div class="wrap">
-${crumbs(hubTrail)}
-<h1>One library. <em>Every</em> device you own.</h1>
-<p class="lead">ZenMark is a web app, so there is nothing to download from a store. On phones you add it to the home screen and it behaves like an app: its own icon, full screen, and it opens without signal.</p>
-</div></section>
-<section class="section section-flush"><div class="wrap">
+${intro(hubTrail, `One library. <em>Every device you own.</em>`, `ZenMark is a web app, so there is nothing to download from a store. On phones you add it to the home screen and it behaves like an app: its own icon, full screen, and it opens without signal.`)}
+<section class="catalog"><div class="wrap">
+<h2 class="sr-only">Set up by device</h2>
 ${cards(APPS, 'Set up')}
+<h2 class="table-title">Compare devices</h2>
 <div class="table-wrap">
 <table>
 <thead><tr><th>Device</th><th>Bring bookmarks in</th><th>Open your library</th><th>Home screen app</th><th>Save from the share menu</th></tr></thead>
@@ -199,7 +192,7 @@ const firefox = appPage({
 <div class="callout"><p><strong>Not the Backup option.</strong> &ldquo;Backup&hellip;&rdquo; saves a <code>.json</code> file only Firefox understands. Use Export to HTML.</p></div>
 
 <h2 id="import">Import into ZenMark</h2>
-<p>Open <a href="/app">zenmark.one/app</a>, open <strong>Settings</strong>, click <strong>Import HTML file</strong> and select the file you saved. The file is read and encrypted in your browser; it is never uploaded as is.</p>
+<p>Open <a href="/app">zenmark.one/app</a>, open <strong>Settings</strong>, click <strong>Import a file</strong> and select the file you saved. The file is read and encrypted in your browser; it is never uploaded as is.</p>
 
 <h2 id="using">Using ZenMark next to Firefox</h2>
 <p>There is no Firefox extension yet, so ZenMark lives in a tab. Right-click it and choose <strong>Pin Tab</strong>: it stays open as a small icon on the left, one click away. Firefox bookmarks you add later can go straight into ZenMark with Add bookmark, or in a new export when you do your monthly <a href="/guides/backup-bookmarks">backup</a>.</p>
@@ -234,7 +227,7 @@ const safari = appPage({
 <p>Safari on iOS can&rsquo;t export. If bookmarks sync with iCloud, they are also on any Mac signed in to your Apple ID: export from there. On Windows, iCloud for Windows can sync them into Chrome or Edge, and you export from that browser.</p>
 
 <h2 id="import">Import into ZenMark</h2>
-<p>Open <a href="/app">zenmark.one/app</a>, open <strong>Settings</strong>, click <strong>Import HTML file</strong> and select the file. It is encrypted in Safari before anything is uploaded.</p>
+<p>Open <a href="/app">zenmark.one/app</a>, open <strong>Settings</strong>, click <strong>Import a file</strong> and select the file. It is encrypted in Safari before anything is uploaded.</p>
 
 <h2 id="dock">Keep it in the Dock</h2>
 <p>On macOS Sonoma and later, open ZenMark in Safari and choose <strong>File</strong> then <strong>Add to Dock</strong>. It gets its own window and icon, separate from your tabs. On the iPhone, <a href="/apps/iphone">add it to the home screen</a>.</p>

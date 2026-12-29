@@ -10,7 +10,7 @@ Nothing pauses for inactivity.
 | `worker/api.ts` | Magic-link sign-in, sessions, vault storage with optimistic locking |
 | `migrations/` | D1 schema |
 | `wrangler.jsonc` | Bindings: `DB`, `EMAIL`, `AUTH_LIMITER`, `ASSETS`; var `APP_ORIGIN` |
-| `.github/workflows/deploy.yml` | Test, migrate, deploy on push to `main` |
+| `.github/workflows/deploy.yml` | Manual GitHub Actions workflow for testing, migration and deployment |
 
 ## Local development
 
@@ -34,36 +34,43 @@ in the `wrangler dev` console. Use `localhost`, not `127.0.0.1`, so the
 For UI work with hot reload, run `npm run cf:dev` and `npm run dev` side by
 side: Vite on :3000 proxies `/api` to the Worker.
 
-## First production deploy
+## Production releases
 
-Do these in order. Steps 3 and 4 need the domain on Cloudflare.
+The `zenmark` Worker serves `zenmark.one` and redirects `www.zenmark.one` to
+the apex. Both custom domains and the production `APP_ORIGIN` are already in
+`wrangler.jsonc`. Keep `DEV_LOG_LINKS` local.
 
-1. **Log in:** `npx wrangler login`.
-2. **Create the database:** `npx wrangler d1 create zenmark`, paste the
-   returned `database_id` into `wrangler.jsonc`, then `npm run db:migrate`.
-3. **Move DNS to Cloudflare:** add `zenmark.one` as a zone (Free plan), then
-   at Porkbun replace the nameservers with the two Cloudflare gives you. Wait
-   until the zone shows *Active*. Production keeps being served by Vercel
-   meanwhile, as long as the imported DNS records still point at it.
-4. **Enable email sending:** `npx wrangler email sending enable zenmark.one`.
-   It adds the SPF/DKIM records. Sign-in mail is sent from
-   `login@zenmark.one`.
-5. **Deploy to workers.dev and test:**
-   `npx wrangler deploy --var APP_ORIGIN:https://zenmark.<subdomain>.workers.dev`
-   Sign in with a real address, create a vault, add a bookmark, reload and
-   unlock, and test on a phone.
-6. **Cut over:** uncomment `routes` in `wrangler.jsonc` and `npm run cf:deploy`.
-   Cloudflare issues the certificate and takes over both hostnames; `www`
-   redirects to the apex.
-7. **Retire Vercel:** remove the domains from the Vercel project and delete it.
+A push to `main` publishes the source on GitHub. Deploy the tested commit
+separately. For an authenticated Wrangler session, check the selected
+Cloudflare account and the active Worker version before publishing.
 
-**Rollback before step 7:** comment `routes` out, redeploy, and point the DNS
-records back at Vercel.
+```bash
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm run build:extension
+npx wrangler whoami
+npx wrangler deployments status
+npx wrangler deploy --dry-run
+npx wrangler deploy --keep-vars
+```
 
-## Continuous deployment
+For releases that include a D1 migration, review and apply the migration
+with `npm run db:migrate` before publishing the version that depends on it.
+A site or branding update needs no database changes.
 
-`.github/workflows/deploy.yml` runs typecheck and tests, applies pending D1
-migrations, builds and deploys on every push to `main`. Repository secrets:
+Check `/`, `/apps`, `/guides`, `/security`, `/app`, a missing page, the sitemap
+and the `www` redirect at the production domain. Verify the app loads its new
+assets on a fresh visit and can still open its cached shell offline. To undo
+a frontend-only release, use `npx wrangler rollback <previous-version-id>`.
+Reverting the Worker leaves D1 data in place.
+
+## GitHub Actions
+
+`.github/workflows/deploy.yml` only runs on `workflow_dispatch`. It runs
+type checking and tests, builds the site, applies pending D1 migrations and
+deploys the Worker. It requires the following repository secrets.
 
 | Secret | Where to get it |
 | --- | --- |

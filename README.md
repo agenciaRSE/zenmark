@@ -2,9 +2,9 @@
 
 Your bookmarks, end-to-end encrypted, on every browser and phone.
 
-Import them once from Chrome, Brave, Edge or Firefox with the extension, then
-open them anywhere, including a phone browser that has no extensions. The vault
-is encrypted on the device with a passphrase the server never sees.
+Bring bookmarks from Chrome, Brave or Edge with the extension, or import an
+HTML file from another browser. Open the same library on any phone. ZenMark
+encrypts the vault on the device with a passphrase the server never sees.
 
 ## Stack
 
@@ -18,18 +18,23 @@ is encrypted on the device with a passphrase the server never sees.
 
 - `scripts/build-site.mjs` renders `site/pages/*.mjs` to static HTML using the
   shared layout in `site/lib.mjs`. It also writes `sitemap.xml` and `robots.txt`.
-  The home page loads `site/home.css` and small scripts for the navigation and
-  encryption illustrations. Its content and links work without JavaScript.
-  Lucide icons render at build time.
+  `site/site.css` and `site/motion.css` cover the public navigation, typography and
+  controls. The home page adds `site/home.css` and the illustrations. The other
+  pages share `site/pages.css`. The article index and the animations are progressive
+  enhancements. Content and links work without JavaScript.
+- `site/theme.css` defines the shared colors, fonts, layout and motion settings.
+  The public site, React app and browser extension use the same local fonts.
+  `public/logo.svg` is the wordmark for dark backgrounds, `public/logo-on-light.svg`
+  is the light-background version and `public/icons/mark.svg` is the symbol.
 - The React app is `app.html` + `App.tsx`, served at `/app`, `/signin` (the
   link in sign-in emails) and `/share` (share target).
 
 ## Run locally
 
-Node.js 20+.
+Use Node.js 22. For local sign-in, set `APP_ORIGIN` and `DEV_LOG_LINKS` in `.dev.vars` as described in [the deployment guide](docs/DEPLOY.md#local-development).
 
 ```bash
-npm install
+npm ci
 npx wrangler d1 migrations apply zenmark --local
 npm run cf:dev        # http://localhost:8787, sign-in links print in the console
 ```
@@ -45,7 +50,7 @@ Details, and the production deploy, in [docs/DEPLOY.md](docs/DEPLOY.md).
 | `npm run build` | Production bundle into `dist/` |
 | `npm run preview` | Preview the public pages from the last build, without the Worker or API |
 | `npm run typecheck` | `tsc` for the app and extension, then for the Worker |
-| `npm test` | Crypto, merge and extension service-worker tests |
+| `npm test` | Vault, merge, offline cache and extension service-worker tests |
 | `npm run db:migrate` | Apply D1 migrations to production |
 | `npm run cf:deploy` | Build and deploy the Worker |
 | `npm run build:extension` | Build the extension into `extension/dist/` |

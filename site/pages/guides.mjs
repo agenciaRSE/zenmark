@@ -1,4 +1,4 @@
-import { crumbs, breadcrumbSchema, faq, ctaBand, cards, toc, GUIDES, ORIGIN } from '../lib.mjs';
+import { intro, articleScript, related, breadcrumbSchema, faq, ctaBand, cards, toc, GUIDES, ORIGIN } from '../lib.mjs';
 
 const PUBLISHED = '2026-12-08';
 const hubTrail = [['/', 'Home'], ['/guides', 'Guides']];
@@ -27,16 +27,11 @@ function guide({ path, name, title, description, h1, lead, body, questions }) {
       },
       ...(q ? [q.schema] : [])
     ],
+    scripts: [articleScript],
     body: `
-<section class="page-hero"><div class="wrap">
-${crumbs(trail)}
-<h1>${h1}</h1>
-<p class="lead">${lead}</p>
-<p class="meta">Updated 8 December 2026</p>
-</div></section>
-<div class="wrap article"><article class="prose">${full}
-<div class="related"><h2>More guides</h2>${cards(GUIDES.filter(g => g[0] !== path))}</div>
-</article>${toc(full, 'Keep one copy that opens everywhere')}</div>
+${intro(trail, h1, lead, '<p class="meta">Updated 8 December 2026</p>')}
+<div class="wrap article"><article class="prose">${full}</article>${toc(full, 'Keep one copy that opens everywhere')}</div>
+${related('More guides', GUIDES.filter(g => g[0] !== path))}
 ${ctaBand('Stop moving bookmarks <em>around.</em>', 'Import them once into ZenMark and open the same library from every browser and phone. Free and end-to-end encrypted.')}
 `
   };
@@ -49,12 +44,8 @@ const hub = {
     'Clear, tested guides for moving, syncing, exporting and backing up bookmarks in Chrome, Firefox, Safari, Edge and Brave, on computers and phones.',
   schema: [breadcrumbSchema(hubTrail)],
   body: `
-<section class="page-hero"><div class="wrap">
-${crumbs(hubTrail)}
-<h1>Bookmark problems, <em>solved.</em></h1>
-<p class="lead">How to sync, export, move and back up bookmarks in every major browser. They work whether or not you use ZenMark, and we say so when another tool is the better answer.</p>
-</div></section>
-<section class="section section-flush"><div class="wrap">${cards(GUIDES)}</div></section>
+${intro(hubTrail, `Bookmark problems, <em>solved.</em>`, `How to sync, export, move and back up bookmarks in every major browser. They work whether or not you use ZenMark, and we say so when another tool is the better answer.`)}
+<section class="catalog"><div class="wrap"><h2 class="sr-only">Guides</h2>${cards(GUIDES)}</div></section>
 ${ctaBand()}
 `
 };

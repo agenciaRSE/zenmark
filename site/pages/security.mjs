@@ -1,4 +1,4 @@
-import { crumbs, breadcrumbSchema, faq, ctaBand, toc } from '../lib.mjs';
+import { intro, articleScript, breadcrumbSchema, faq, ctaBand, toc } from '../lib.mjs';
 
 const trail = [['/', 'Home'], ['/security', 'Security']];
 
@@ -11,7 +11,7 @@ const questions = faq([
 
 const body = `
 <h2 id="the-short-version">The short version</h2>
-<p>Your bookmarks are encrypted on your device, in the browser, before anything is uploaded. The key comes from a passphrase that never leaves that device. Our server stores two things per account: the encrypted vault and an encrypted copy of the key. Neither is readable without your passphrase or your recovery key.</p>
+<p>Your bookmarks are encrypted on your device, in the browser, before anything is uploaded. The key comes from a passphrase that never leaves that device. Our server stores the encrypted vault and encrypted copies of the vault key. Neither is readable without your passphrase or your recovery key.</p>
 <p>That holds if our database leaks, if our hosting provider looks inside, or if someone with a court order asks us for your data. We would hand over ciphertext.</p>
 
 <h2 id="sign-in-and-unlock">Signing in and unlocking are two different steps</h2>
@@ -59,7 +59,6 @@ const body = `
 
 <h2 id="hardening">Hardening around the app</h2>
 <p>The page that handles your keys runs with a strict Content Security Policy: no inline scripts, no code from other domains, no requests to anywhere but zenmark.one. HSTS forces HTTPS, the app refuses to be framed, and sessions use <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite=Strict</code> cookies. Sign-in codes allow 5 attempts each and at most 5 codes per hour per address.</p>
-<p>When the source goes public, security reports go through private advisories on the repository, and we credit whoever finds a flaw in the fix.</p>
 
 <h2 id="questions">Questions</h2>
 ${questions.html}
@@ -71,12 +70,9 @@ export default {
   description:
     'Your bookmarks are encrypted on your device with AES-256-GCM and a key from your passphrase, which never reaches our server. What we store, what we see, and the limits.',
   schema: [breadcrumbSchema(trail), questions.schema],
+  scripts: [articleScript],
   body: `
-<section class="page-hero"><div class="wrap">
-${crumbs(trail)}
-<h1>Encrypted bookmarks, <em>for real.</em></h1>
-<p class="lead">End-to-end encryption gets claimed a lot. Here is exactly what ZenMark encrypts, with what, where the keys live and what we can still see.</p>
-</div></section>
+${intro(trail, `Encrypted bookmarks, <em>for real.</em>`, `End-to-end encryption gets claimed a lot. Here is exactly what ZenMark encrypts, with what, where the keys live and what we can still see.`)}
 <div class="wrap article"><article class="prose">${body}</article>${toc(body, 'Try it with your own bookmarks')}</div>
 ${ctaBand('Encrypted before it <em>leaves</em> your device.')}
 `

@@ -1,0 +1,61 @@
+/* Design tokens shared by the public pages, the vault, and the extension. */
+:root {
+  --canvas: #070909;
+  --raised: #101313;
+  --raised-2: #161a1a;
+  --ink: #f5f7f7;
+  --body: #adb3b5;
+  --mute: #989fa3;
+  --faint: #91999c;
+  --jade: #78edb4;
+  --line: #ffffff19;
+  --line-strong: #ffffff2e;
+  --space: clamp(4.5rem, 7.5vw, 7rem);
+  --page: 80rem;
+  --gutter: clamp(1.25rem, 4vw, 2.5rem);
+  --radius: 14px;
+  --sans: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Menlo, monospace;
+}
+@media (max-width: 370px) { :root { --gutter: 1rem; } }
+
+/* transitions.dev • Jakub Antalik. Motion tokens and reduced-motion preferences. */
+:root {
+  --duration-micro: 80ms;
+  --duration-quick: 150ms;
+  --duration-fast: 250ms;
+  --duration-very-slow: 500ms;
+
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --scale-large: 0.96;
+
+  --blur-small: 2px;
+
+  --motion-hover-in: 120ms;
+  --motion-hover-out: 200ms;
+  --motion-press: var(--duration-micro);
+  --motion-release: var(--duration-quick);
+  --motion-press-scale: 0.97;
+  --motion-press-scale-icon: 0.95;
+
+  --motion-overlay-enter: var(--duration-fast);
+  --motion-overlay-exit: var(--duration-quick);
+
+  --motion-swap-icon: var(--duration-fast);
+  --motion-slide: var(--duration-fast);
+  --motion-collapse: var(--duration-fast);
+
+  --motion-ease: var(--ease-smooth-out);
+  --motion-ease-exit: var(--motion-ease);
+  --motion-ease-swap: ease-in-out;
+  --motion-blur-swap: var(--blur-small);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-press-scale: 1;
+    --motion-press-scale-icon: 1;
+    --motion-blur-swap: 0px;
+  }
+}
